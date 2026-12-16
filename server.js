@@ -1,13 +1,17 @@
-
 const express = require("express");
 const cors = require("cors");
 const crypto = require("crypto");
+const { Pool } = require("pg");
 require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const ADMIN_TELEGRAM_ID = process.env.ADMIN_TELEGRAM_ID;
+
+const pool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL })
+  : null;
 
 app.use(cors());
 app.use(express.json());
@@ -88,6 +92,33 @@ app.get("/api/health", (req, res) => {
     game: "SHAKAL BATTLE",
     message: "Сервер работает!"
   });
+});
+
+app.get("/api/db-check", async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      status: "error",
+      message: "DATABASE_URL не настроен"
+    });
+  }
+
+  try {
+    await pool.query("SELECT 1");
+
+    res.json({
+      status: "ok",
+      database: "connected",
+      message: "Neon PostgreSQL подключён!"
+    });
+  } catch (error) {
+    console.error("Database connection error:", error.message);
+
+    res.status(500).json({
+      status: "error",
+      database: "disconnected",
+      message: "Не удалось подключиться к базе данных"
+    });
+  }
 });
 
 app.get("/api/me", requireTelegram, (req, res) => {
