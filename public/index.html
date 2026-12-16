@@ -1,0 +1,188 @@
+﻿
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHAKAL BATTLE</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: #171717;
+      color: #eee;
+      font-family: Arial, sans-serif;
+      background-image:
+        linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.65)),
+        url("images/desktop (2).png");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+    }
+
+    @media (max-width: 700px) {
+      body {
+        background-image:
+          linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.65)),
+          url("images/mobile (1).png");
+        background-attachment: scroll;
+      }
+    }
+
+    header {
+      padding: 22px 18px;
+      background: rgba(9,9,9,0.85);
+      border-bottom: 4px solid #d52c22;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #e33b2e;
+      text-shadow: 2px 2px #fff;
+    }
+
+    .subtitle {
+      margin-top: 7px;
+      color: #aaa;
+      font-size: 10px;
+      letter-spacing: 3px;
+    }
+
+    .profile {
+      margin: 18px;
+      padding: 16px;
+      background: rgba(41,41,41,0.88);
+      border-left: 4px solid #e33b2e;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .profile small { color: #999; }
+    .xp { color: #ff743e; font-weight: bold; }
+    main { padding: 0 18px 30px; }
+
+    .section-title {
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #ddd;
+      margin: 25px 0 12px;
+      text-transform: uppercase;
+    }
+
+    .case {
+      background: rgba(48,48,48,0.90);
+      border: 1px solid #777;
+      padding: 16px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .case strong { font-size: 15px; }
+    .case small { display: block; color: #ccc; margin-top: 5px; }
+
+    button {
+      background: #d52c22;
+      color: white;
+      border: 0;
+      padding: 11px 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:active { transform: scale(.96); }
+
+    .battle {
+      width: 100%;
+      padding: 19px;
+      font-size: 16px;
+      margin-top: 8px;
+      background: #e33b2e;
+    }
+
+    .bottom {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 25px;
+    }
+
+    .bottom button {
+      background: rgba(51,51,51,0.92);
+      border: 1px solid #777;
+      padding: 13px 5px;
+      font-size: 11px;
+    }
+
+    footer {
+      text-align: center;
+      color: #ddd;
+      font-size: 10px;
+      padding: 25px;
+    }
+  </style>
+</head><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<body><script>
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+</script>
+  <header>
+    <h1>SHAKAL BATTLE</h1>
+    <div class="subtitle">УЛИЧНАЯ ЛИГА · 2026</div>
+  </header>
+
+  <div class="profile">
+    <div>
+      <strong>НОВИЧОК</strong><br>
+      <small>Твой профиль</small>
+    </div>
+    <div class="xp">0 XP</div>
+  </div>
+
+  <main>
+    <div class="section-title">? ОТКРЫТЬ КЕЙС</div>
+
+    <div class="case">
+      <div><strong>ОБЫЧНЫЙ</strong><small>15 ?</small></div>
+      <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
+    </div>
+
+    <div class="case">
+      <div><strong>РЕДКИЙ</strong><small>20 ?</small></div>
+      <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
+    </div>
+
+    <div class="case">
+      <div><strong>ЭПИЧЕСКИЙ</strong><small>30 ?</small></div>
+      <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
+    </div>
+
+    <div class="case">
+      <div><strong>ЛЕГЕНДАРНЫЙ</strong><small>50 ?</small></div>
+      <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
+    </div>
+
+    <div class="section-title">? СРАЖЕНИЯ</div>
+    <button class="battle" onclick="alert('Поиск соперника скоро появится!')">
+      ? НАЙТИ СОПЕРНИКА
+    </button>
+
+    <div class="bottom">
+      <button onclick="alert('Коллекция скоро появится!')">КОЛЛЕКЦИЯ</button>
+      <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
+      <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
+    </div>
+  </main>
+
+  <footer>SHAKAL BATTLE © 2026</footer>
+</body>
+</html>
