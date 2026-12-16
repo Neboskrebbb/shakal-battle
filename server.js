@@ -90,7 +90,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     game: "SHAKAL BATTLE",
-    message: "Сервер работает!"
+    message: "Г‘ГҐГ°ГўГҐГ° Г°Г ГЎГ®ГІГ ГҐГІ!"
   });
 });
 
@@ -98,7 +98,7 @@ app.get("/api/db-check", async (req, res) => {
   if (!pool) {
     return res.status(500).json({
       status: "error",
-      message: "DATABASE_URL не настроен"
+      message: "DATABASE_URL Г­ГҐ Г­Г Г±ГІГ°Г®ГҐГ­"
     });
   }
 
@@ -108,7 +108,7 @@ app.get("/api/db-check", async (req, res) => {
     res.json({
       status: "ok",
       database: "connected",
-      message: "Neon PostgreSQL подключён!"
+      message: "Neon PostgreSQL ГЇГ®Г¤ГЄГ«ГѕГ·ВёГ­!"
     });
   } catch (error) {
     console.error("Database connection error:", error.message);
@@ -116,24 +116,54 @@ app.get("/api/db-check", async (req, res) => {
     res.status(500).json({
       status: "error",
       database: "disconnected",
-      message: "Не удалось подключиться к базе данных"
+      message: "ГЌГҐ ГіГ¤Г Г«Г®Г±Гј ГЇГ®Г¤ГЄГ«ГѕГ·ГЁГІГјГ±Гї ГЄ ГЎГ Г§ГҐ Г¤Г Г­Г­Г»Гµ"
     });
   }
 });
 
-app.get("/api/me", requireTelegram, (req, res) => {
-  res.json({
-    id: req.telegramUser.id,
-    first_name: req.telegramUser.first_name,
-    username: req.telegramUser.username || null,
-    is_admin: String(req.telegramUser.id) === String(ADMIN_TELEGRAM_ID)
-  });
+app.get("/api/me", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const user = req.telegramUser;
+
+    await pool.query(
+      `INSERT INTO players (telegram_id, username, first_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (telegram_id)
+       DO UPDATE SET
+         username = EXCLUDED.username,
+         first_name = EXCLUDED.first_name`,
+      [
+        user.id,
+        user.username || null,
+        user.first_name || null
+      ]
+    );
+
+    res.json({
+      id: user.id,
+      first_name: user.first_name,
+      username: user.username || null,
+      is_admin: String(user.id) === String(ADMIN_TELEGRAM_ID)
+    });
+  } catch (error) {
+    console.error("Player registration error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load player profile"
+    });
+  }
 });
 
 app.get("/api/admin/check", requireTelegram, requireAdmin, (req, res) => {
   res.json({
     status: "ok",
-    message: "Администратор подтверждён"
+    message: "ГЂГ¤Г¬ГЁГ­ГЁГ±ГІГ°Г ГІГ®Г° ГЇГ®Г¤ГІГўГҐГ°Г¦Г¤ВёГ­"
   });
 });
 
