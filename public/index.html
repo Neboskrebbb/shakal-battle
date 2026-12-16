@@ -158,8 +158,35 @@
 
 <script>
   const tg = window.Telegram.WebApp;
-  tg.ready();
-  tg.expand();
+tg.ready();
+tg.expand();
+
+async function loadPlayer() {
+  try {
+    const response = await fetch("/api/me", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Ошибка авторизации");
+    }
+
+    const player = await response.json();
+
+    document.querySelector(".profile strong").textContent =
+      player.first_name || "НОВИЧОК";
+
+    document.querySelector(".profile small").textContent =
+      player.username ? "@" + player.username : "Твой профиль";
+
+  } catch (error) {
+    console.error("Ошибка загрузки профиля:", error);
+  }
+}
+
+loadPlayer();
 </script>
 
   <header>
