@@ -1,12 +1,15 @@
-﻿
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SHAKAL BATTLE</title>
+
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -15,7 +18,7 @@
       font-family: Arial, sans-serif;
       background-image:
         linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.65)),
-        url("images/desktop (2).png");
+        url("/mobile (1).png");
       background-size: cover;
       background-position: center;
       background-attachment: fixed;
@@ -26,7 +29,7 @@
       body {
         background-image:
           linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.65)),
-          url("images/mobile (1).png");
+          url("/desktop (2).png");
         background-attachment: scroll;
       }
     }
@@ -64,9 +67,18 @@
       align-items: center;
     }
 
-    .profile small { color: #999; }
-    .xp { color: #ff743e; font-weight: bold; }
-    main { padding: 0 18px 30px; }
+    .profile small {
+      color: #999;
+    }
+
+    .xp {
+      color: #ff743e;
+      font-weight: bold;
+    }
+
+    main {
+      padding: 0 18px 30px;
+    }
 
     .section-title {
       font-size: 13px;
@@ -86,8 +98,15 @@
       align-items: center;
     }
 
-    .case strong { font-size: 15px; }
-    .case small { display: block; color: #ccc; margin-top: 5px; }
+    .case strong {
+      font-size: 15px;
+    }
+
+    .case small {
+      display: block;
+      color: #ccc;
+      margin-top: 5px;
+    }
 
     button {
       background: #d52c22;
@@ -98,7 +117,9 @@
       cursor: pointer;
     }
 
-    button:active { transform: scale(.96); }
+    button:active {
+      transform: scale(.96);
+    }
 
     .battle {
       width: 100%;
@@ -129,12 +150,18 @@
       padding: 25px;
     }
   </style>
-</head><script src="https://telegram.org/js/telegram-web-app.js"></script>
-<body><script>
+</head>
+
+<body>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<script>
   const tg = window.Telegram.WebApp;
   tg.ready();
   tg.expand();
 </script>
+
   <header>
     <h1>SHAKAL BATTLE</h1>
     <div class="subtitle">УЛИЧНАЯ ЛИГА · 2026</div>
@@ -149,31 +176,45 @@
   </div>
 
   <main>
-    <div class="section-title">? ОТКРЫТЬ КЕЙС</div>
+
+    <div class="section-title">⭐ ОТКРЫТЬ КЕЙС</div>
 
     <div class="case">
-      <div><strong>ОБЫЧНЫЙ</strong><small>15 ?</small></div>
+      <div>
+        <strong>ОБЫЧНЫЙ</strong>
+        <small>15 ⭐</small>
+      </div>
       <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
     </div>
 
     <div class="case">
-      <div><strong>РЕДКИЙ</strong><small>20 ?</small></div>
+      <div>
+        <strong>РЕДКИЙ</strong>
+        <small>20 ⭐</small>
+      </div>
       <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
     </div>
 
     <div class="case">
-      <div><strong>ЭПИЧЕСКИЙ</strong><small>30 ?</small></div>
+      <div>
+        <strong>ЭПИЧЕСКИЙ</strong>
+        <small>30 ⭐</small>
+      </div>
       <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
     </div>
 
     <div class="case">
-      <div><strong>ЛЕГЕНДАРНЫЙ</strong><small>50 ?</small></div>
+      <div>
+        <strong>ЛЕГЕНДАРНЫЙ</strong>
+        <small>50 ⭐</small>
+      </div>
       <button onclick="alert('Кейсы скоро откроются!')">ОТКРЫТЬ</button>
     </div>
 
-    <div class="section-title">? СРАЖЕНИЯ</div>
+    <div class="section-title">⚔️ СРАЖЕНИЯ</div>
+
     <button class="battle" onclick="alert('Поиск соперника скоро появится!')">
-      ? НАЙТИ СОПЕРНИКА
+      ⚔️ НАЙТИ СОПЕРНИКА
     </button>
 
     <div class="bottom">
@@ -181,8 +222,10 @@
       <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
       <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
     </div>
+
   </main>
 
   <footer>SHAKAL BATTLE © 2026</footer>
+
 </body>
 </html>
