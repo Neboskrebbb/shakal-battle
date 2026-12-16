@@ -131,13 +131,14 @@ app.get("/api/me", requireTelegram, async (req, res) => {
   try {
     const user = req.telegramUser;
 
-    await pool.query(
+    const result = await pool.query(
       `INSERT INTO players (telegram_id, username, first_name)
        VALUES ($1, $2, $3)
        ON CONFLICT (telegram_id)
        DO UPDATE SET
          username = EXCLUDED.username,
-         first_name = EXCLUDED.first_name`,
+         first_name = EXCLUDED.first_name
+       RETURNING xp, wins, losses`,
       [
         user.id,
         user.username || null,
@@ -145,10 +146,15 @@ app.get("/api/me", requireTelegram, async (req, res) => {
       ]
     );
 
+    const stats = result.rows[0];
+
     res.json({
       id: user.id,
       first_name: user.first_name,
       username: user.username || null,
+      xp: stats.xp,
+      wins: stats.wins,
+      losses: stats.losses,
       is_admin: String(user.id) === String(ADMIN_TELEGRAM_ID)
     });
   } catch (error) {
@@ -159,11 +165,10 @@ app.get("/api/me", requireTelegram, async (req, res) => {
     });
   }
 });
-
 app.get("/api/admin/check", requireTelegram, requireAdmin, (req, res) => {
   res.json({
     status: "ok",
-    message: "Àäìèíèñòðàòîð ïîäòâåðæä¸í"
+    message: "Администратор подтверждён"
   });
 });
 
