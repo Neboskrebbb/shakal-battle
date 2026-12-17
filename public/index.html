@@ -207,6 +207,23 @@ async function checkAdmin() {
 
 loadPlayer();
 checkAdmin();
+
+async function loadCharacters() {
+  const response = await fetch("/api/admin/characters", {
+    headers: {
+      "x-telegram-init-data": tg.initData
+    }
+  });
+
+  if (response.ok) {
+    const characters = await response.json();
+    alert("Доступ к персонажам работает. В базе: " + characters.length);
+  } else {
+    alert("Не удалось загрузить персонажей");
+  }
+}
+
+loadCharacters();
 </script>
 
   <header>
