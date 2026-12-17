@@ -235,6 +235,7 @@ document.querySelector("#player-losses").textContent = player.losses || 0;
 loadPlayer();
   async function openCollection() {
   document.querySelector("main").style.display = "none";
+document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#collection").style.display = "block";
 
   const list = document.querySelector("#characters-list");
@@ -278,6 +279,7 @@ loadPlayer();
 function closeCollection() {
   document.querySelector("#collection").style.display = "none";
   document.querySelector("main").style.display = "block";
+  document.querySelector("#admin-panel").style.display = "block";
 }
   async function checkAdmin() {
   try {
