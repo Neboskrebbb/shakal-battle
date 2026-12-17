@@ -190,7 +190,23 @@ document.querySelector("#player-losses").textContent = player.losses || 0;
   }
 }
 
+async function checkAdmin() {
+  const response = await fetch("/api/admin/check", {
+    headers: {
+      "x-telegram-init-data": tg.initData
+    }
+  });
+
+  if (response.ok) {
+    const result = await response.json();
+    alert(result.message);
+  } else {
+    alert("Администратор не подтверждён");
+  }
+}
+
 loadPlayer();
+checkAdmin();
 </script>
 
   <header>
