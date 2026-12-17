@@ -242,7 +242,9 @@ document.querySelector("#admin-panel").style.display = "none";
   list.innerHTML = "Загружаем персонажей...";
 
   try {
-    const response = await fetch("/api/characters", {
+   console.log("Telegram initData length:", tg.initData.length);
+
+const response = await fetch("/api/characters", {
       headers: {
         "x-telegram-init-data": tg.initData
       }
