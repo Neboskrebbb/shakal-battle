@@ -194,6 +194,55 @@ app.get("/api/admin/characters", requireTelegram, requireAdmin, async (req, res)
   }
 });
 
+
+  app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const { name, description, quote, rarity, image_url, power } = req.body;
+
+  if (!name || !rarity || !Number.isInteger(Number(power)) || Number(power) <= 0) {
+    return res.status(400).json({
+      error: "Проверь имя, редкость и силу персонажа"
+    });
+  }
+
+  const allowedRarities = ["Common", "Rare", "Epic", "Legendary"];
+
+  if (!allowedRarities.includes(rarity)) {
+    return res.status(400).json({
+      error: "Неверная редкость"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO characters
+       (name, description, quote, rarity, image_url, power)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        name,
+        description || "",
+        quote || "",
+        rarity,
+        image_url || "",
+        Number(power)
+      ]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error("Character creation error:", error.message);
+
+    res.status(500).json({
+      error: "Не удалось создать персонажа"
+    });
+  }
+});
 app.listen(PORT, () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
