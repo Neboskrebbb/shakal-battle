@@ -67,6 +67,48 @@
       align-items: center;
     }
 
+    #admin-panel {
+  margin: 18px;
+  padding: 18px;
+  background: rgba(20,20,20,0.95);
+  border: 1px solid #d52c22;
+  border-left: 4px solid #d52c22;
+}
+
+#admin-panel h2 {
+  color: #e33b2e;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+#admin-panel h3 {
+  color: #ddd;
+  font-size: 14px;
+}
+
+#admin-panel input,
+#admin-panel textarea,
+#admin-panel select {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: #292929;
+  color: white;
+  border: 1px solid #666;
+  font-size: 14px;
+}
+
+#admin-panel textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+
+#admin-message {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #ff743e;
+}
     .profile small {
       color: #999;
     }
@@ -191,7 +233,65 @@ document.querySelector("#player-losses").textContent = player.losses || 0;
 }
 
 loadPlayer();
-  
+  async function checkAdmin() {
+  try {
+    const response = await fetch("/api/admin/check", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (response.ok) {
+      document.querySelector("#admin-panel").style.display = "block";
+    }
+  } catch (error) {
+    console.error("Ошибка проверки администратора:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", checkAdmin);
+  document.addEventListener("DOMContentLoaded", () => {
+  const form = document.querySelector("#create-character-form");
+  const message = document.querySelector("#admin-message");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    message.textContent = "Создаём персонажа...";
+
+    const character = {
+      name: document.querySelector("#character-name").value.trim(),
+      description: document.querySelector("#character-description").value.trim(),
+      quote: document.querySelector("#character-quote").value.trim(),
+      rarity: document.querySelector("#character-rarity").value,
+      image_url: document.querySelector("#character-image").value.trim(),
+      power: Number(document.querySelector("#character-power").value)
+    };
+
+    try {
+      const response = await fetch("/api/admin/characters", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-telegram-init-data": tg.initData
+        },
+        body: JSON.stringify(character)
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Ошибка создания персонажа");
+      }
+
+      message.textContent = "Персонаж успешно создан!";
+      form.reset();
+
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
+});
 </script>
 
   <header>
@@ -211,7 +311,36 @@ loadPlayer();
   </div>
   <div class="xp" id="player-xp">0 XP</div>
 </div>
-<main>
+<section id="admin-panel" style="display: none;">
+  <h2>⚙️ АДМИН-ПАНЕЛЬ</h2>
+
+  <h3>Добавить персонажа</h3>
+
+  <form id="create-character-form">
+    <input type="text" id="character-name" placeholder="Имя персонажа" required>
+
+    <textarea id="character-description" placeholder="Описание персонажа"></textarea>
+
+    <textarea id="character-quote" placeholder="Цитата персонажа"></textarea>
+
+    <select id="character-rarity" required>
+      <option value="">Выбери редкость</option>
+      <option value="Common">Обычный</option>
+      <option value="Rare">Редкий</option>
+      <option value="Epic">Эпический</option>
+      <option value="Legendary">Легендарный</option>
+    </select>
+
+    <input type="url" id="character-image" placeholder="Ссылка на изображение">
+
+    <input type="number" id="character-power" placeholder="Сила персонажа" min="1" required>
+
+    <button type="submit">СОЗДАТЬ ПЕРСОНАЖА</button>
+  </form>
+
+  <div id="admin-message"></div>
+</section>
+  <main>
     <div class="section-title">⭐ ОТКРЫТЬ КЕЙС</div>
 
     <div class="case">
