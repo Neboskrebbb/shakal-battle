@@ -193,7 +193,29 @@ app.get("/api/admin/characters", requireTelegram, requireAdmin, async (req, res)
     });
   }
 });
+app.get("/api/characters", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
 
+  try {
+    const result = await pool.query(
+      `SELECT id, name, description, quote, rarity, image_url, power
+       FROM characters
+       ORDER BY created_at DESC`
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Public characters loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load characters"
+    });
+  }
+});
 
   app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
   if (!pool) {
