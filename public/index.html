@@ -233,6 +233,52 @@ document.querySelector("#player-losses").textContent = player.losses || 0;
 }
 
 loadPlayer();
+  async function openCollection() {
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#collection").style.display = "block";
+
+  const list = document.querySelector("#characters-list");
+  list.innerHTML = "Загружаем персонажей...";
+
+  try {
+    const response = await fetch("/api/characters", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить коллекцию");
+    }
+
+    const characters = await response.json();
+
+    if (characters.length === 0) {
+      list.innerHTML = "Персонажей пока нет.";
+      return;
+    }
+
+    list.innerHTML = characters.map(character => `
+      <div class="case">
+        <div>
+          <strong>${character.name}</strong>
+          <small>${character.description || ""}</small>
+          <small>Редкость: ${character.rarity}</small>
+          <small>Сила: ${character.power}</small>
+          <small>${character.quote || ""}</small>
+        </div>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+function closeCollection() {
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("main").style.display = "block";
+}
   async function checkAdmin() {
   try {
     const response = await fetch("/api/admin/check", {
