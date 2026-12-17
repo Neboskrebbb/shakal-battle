@@ -210,13 +210,13 @@ app.get("/api/admin/characters", requireTelegram, requireAdmin, async (req, res)
     });
   }
 
-  const allowedRarities = ["Common", "Rare", "Epic", "Legendary"];
+  const allowedRarities = ["common", "rare", "epic", "legendary"];
 
-  if (!allowedRarities.includes(rarity)) {
-    return res.status(400).json({
-      error: "Неверная редкость"
-    });
-  }
+if (!allowedRarities.includes(rarity)) {
+  return res.status(400).json({
+    error: "Неверная редкость"
+  });
+}
 
   try {
     const result = await pool.query(
