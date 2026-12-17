@@ -172,6 +172,28 @@ app.get("/api/admin/check", requireTelegram, requireAdmin, (req, res) => {
   });
 });
 
+app.get("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT * FROM characters ORDER BY created_at DESC`
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Characters loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load characters"
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
