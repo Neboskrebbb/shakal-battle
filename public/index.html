@@ -179,8 +179,10 @@ async function loadPlayer() {
       player.first_name || "НОВИЧОК";
 
     document.querySelector(".profile small").textContent =
-      player.username ? "@" + player.username : "Твой профиль";
+  player.username ? "@" + player.username : "Твой профиль";
 
+document.querySelector("#player-xp").textContent =
+  (player.xp || 0) + " XP";
   } catch (error) {
     console.error("Ошибка загрузки профиля:", error);
   }
