@@ -417,9 +417,14 @@ function openCases() {
 function closeCollection() {
   document.querySelector("#collection").style.display = "none";
   document.querySelector("main").style.display = "block";
-  document.querySelector("#admin-panel").style.display = "block";
+  checkAdmin();
 }
   async function checkAdmin() {
+  const adminPanel = document.querySelector("#admin-panel");
+
+  // По умолчанию скрываем панель
+  adminPanel.style.display = "none";
+
   try {
     const response = await fetch("/api/admin/check", {
       headers: {
@@ -428,13 +433,12 @@ function closeCollection() {
     });
 
     if (response.ok) {
-      document.querySelector("#admin-panel").style.display = "block";
+      adminPanel.style.display = "block";
     }
   } catch (error) {
     console.error("Ошибка проверки администратора:", error);
   }
 }
-
 document.addEventListener("DOMContentLoaded", checkAdmin);
   document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector("#create-character-form");
