@@ -219,6 +219,24 @@
   border: 1px solid #a52a24;
   box-shadow: 0 3px 12px rgba(0,0,0,0.7);
 }
+    #characters-list .common {
+  border: 2px solid #888;
+}
+
+#characters-list .rare {
+  border: 2px solid #2588ff;
+  box-shadow: 0 0 10px rgba(37,136,255,0.35);
+}
+
+#characters-list .epic {
+  border: 2px solid #a044ff;
+  box-shadow: 0 0 12px rgba(160,68,255,0.4);
+}
+
+#characters-list .legendary {
+  border: 2px solid #ffb52e;
+  box-shadow: 0 0 15px rgba(255,181,46,0.45);
+}
 
 #characters-list img {
   width: 100%;
@@ -321,7 +339,7 @@ const response = await fetch("/api/characters", {
     }
 
     list.innerHTML = characters.map(character => `
-  <div class="case">
+  <div class="case rarity-${character.rarity}">
     <div>
       ${character.image_url ? `
         <img
