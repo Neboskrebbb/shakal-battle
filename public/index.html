@@ -262,16 +262,23 @@ const response = await fetch("/api/characters", {
     }
 
     list.innerHTML = characters.map(character => `
-      <div class="case">
-        <div>
-          <strong>${character.name}</strong>
-          <small>${character.description || ""}</small>
-          <small>Редкость: ${character.rarity}</small>
-          <small>Сила: ${character.power}</small>
-          <small>${character.quote || ""}</small>
-        </div>
-      </div>
-    `).join("");
+  <div class="case">
+    <div>
+      ${character.image_url ? `
+        <img
+          src="${character.image_url}"
+          alt="${character.name}"
+          style="width:100%; max-width:220px; display:block; margin:0 auto 12px; border-radius:10px;"
+        >
+      ` : ""}
+      <strong>${character.name}</strong>
+      <small>${character.description || ""}</small>
+      <small>Редкость: ${character.rarity}</small>
+      <small>Сила: ${character.power}</small>
+      <small>${character.quote || ""}</small>
+    </div>
+  </div>
+`).join("");
 
   } catch (error) {
     list.textContent = error.message;
