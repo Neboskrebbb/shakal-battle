@@ -202,21 +202,30 @@ app.get("/api/characters", requireTelegram, async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT id, name, description, quote, rarity, image_url, power
-       FROM characters
-       ORDER BY created_at DESC`
+      `SELECT
+         c.id,
+         c.name,
+         c.description,
+         c.quote,
+         c.rarity,
+         c.image_url,
+         c.power
+       FROM player_inventory pi
+       JOIN characters c ON c.id = pi.character_id
+       WHERE pi.telegram_id = $1
+       ORDER BY pi.obtained_at DESC`,
+      [req.telegramUser.id]
     );
 
     res.json(result.rows);
   } catch (error) {
-    console.error("Public characters loading error:", error.message);
+    console.error("Player collection loading error:", error.message);
 
     res.status(500).json({
-      error: "Could not load characters"
+      error: "Could not load collection"
     });
   }
 });
-
   app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
