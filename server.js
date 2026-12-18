@@ -265,6 +265,6 @@ if (!allowedRarities.includes(rarity)) {
     });
   }
 });
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
