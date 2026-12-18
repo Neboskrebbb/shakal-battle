@@ -191,7 +191,66 @@
       font-size: 10px;
       padding: 25px;
     }
+
+    /* ОФОРМЛЕНИЕ КОЛЛЕКЦИИ */
+
+#collection {
+  padding: 18px;
+}
+
+#collection h2 {
+  color: #e33b2e;
+  text-align: center;
+  letter-spacing: 2px;
+  margin: 10px 0 20px;
+  text-shadow: 1px 1px #000;
+}
+
+#characters-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#characters-list .case {
+  display: block;
+  padding: 8px;
+  background: rgba(15,15,15,0.95);
+  border: 1px solid #a52a24;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.7);
+}
+
+#characters-list img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  display: block;
+  border: 1px solid #555;
+  background: #111;
+  margin-bottom: 10px;
+}
+
+#characters-list strong {
+  display: block;
+  color: #fff;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+
+#characters-list small {
+  display: block;
+  color: #bbb;
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 5px;
+}
+
+#collection > button {
+  width: 100%;
+  margin-top: 18px;
+}
   </style>
+   
 </head>
 
 <body>
