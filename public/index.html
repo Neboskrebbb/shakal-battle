@@ -141,9 +141,14 @@
     }/* КЕЙСЫ SHAKAL BATTLE */
 
 .cases-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.case-card {
+  flex: 0 0 190px;
 }
 
 .case-card {
@@ -209,7 +214,7 @@
 
     .bottom {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin-top: 25px;
     }
@@ -398,6 +403,17 @@ const response = await fetch("/api/characters", {
   }
 }
 
+function openCases() {
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#admin-panel").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "block";
+}
+  function closeCases() {
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("main").style.display = "block";
+  checkAdmin();
+}
+
 function closeCollection() {
   document.querySelector("#collection").style.display = "none";
   document.querySelector("main").style.display = "block";
@@ -510,10 +526,29 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
   <div id="admin-message"></div>
 </section>
-  <main>
-<div class="section-title">⭐ КЕЙСЫ SHAKAL BATTLE</div>
+  <main><nav class="bottom">
+  <button onclick="openCases()">КЕЙСЫ</button>
+  <button onclick="openCollection()">КОЛЛЕКЦИЯ</button>
+  <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
+  <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
+</nav>
 
-<div class="cases-grid">
+<div class="section-title">⚔️ СРАЖЕНИЯ</div>
+
+    <button class="battle" onclick="alert('Поиск соперника скоро появится!')">
+      ⚔️ НАЙТИ СОПЕРНИКА
+    </button>
+    
+
+    
+    
+
+  </main>
+  <section id="cases-screen" style="display: none; padding: 18px;">
+  <h2 style="color: #e33b2e; text-align: center;">
+    ⭐ КЕЙСЫ SHAKAL BATTLE
+  </h2>
+    <div class="cases-grid">
 
   <div class="case-card">
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png">
@@ -551,21 +586,9 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   </div>
 
 </div>
-    <div class="section-title">⚔️ СРАЖЕНИЯ</div>
 
-    <button class="battle" onclick="alert('Поиск соперника скоро появится!')">
-      ⚔️ НАЙТИ СОПЕРНИКА
-    </button>
-    
-
-    
-    <div class="bottom">
-     <button onclick="openCollection()">КОЛЛЕКЦИЯ</button>
-      <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
-      <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
-    </div>
-
-  </main>
+  <button onclick="closeCases()">НАЗАД</button>
+</section>
   <section id="collection" style="display: none;">
   <h2>МОЯ КОЛЛЕКЦИЯ</h2>
   <div id="characters-list"></div>
