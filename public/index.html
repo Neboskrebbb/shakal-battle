@@ -1214,6 +1214,49 @@ function closeExchange() {
   document.querySelector("main").style.display = "block";
   checkAdmin();
 }
+  // ИСТОРИЯ ОБМЕНОВ
+async function openExchangeHistory() {
+  document.querySelector("#exchange-screen").style.display = "none";
+  document.querySelector("#exchange-history-screen").style.display = "block";
+
+  const list = document.querySelector("#exchange-history-list");
+  list.textContent = "ЗАГРУЖАЕМ ИСТОРИЮ...";
+
+  try {
+    const response = await fetch("/api/exchange/history", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить историю");
+    }
+
+    const history = await response.json();
+
+    if (!history.length) {
+      list.textContent = "ИСТОРИЯ ПОКА ПУСТА.";
+      return;
+    }
+
+    list.innerHTML = history.map(item => `
+      <div class="exchange-history-item">
+        <strong>${item.reason}</strong>
+        <span>+${item.amount} XP</span>
+        <small>${new Date(item.created_at).toLocaleString("ru-RU")}</small>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+function closeExchangeHistory() {
+  document.querySelector("#exchange-history-screen").style.display = "none";
+  document.querySelector("#exchange-screen").style.display = "block";
+}
   async function checkAdmin() {
   const adminPanel = document.querySelector("#admin-panel");
 
@@ -1430,4 +1473,9 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <div id="exchange-cards">
     ЗАГРУЗКА...
   </div>
+</section>
+<section id="exchange-history-screen" style="display:none; padding:18px;">
+  <h2 style="color:#e33b2e; text-align:center;">ИСТОРИЯ ОБМЕНОВ</h2>
+  <div id="exchange-history-list">ЗАГРУЗКА...</div>
+  <button onclick="closeExchangeHistory()">НАЗАД</button>
 </section>
