@@ -193,6 +193,64 @@ app.get("/api/admin/characters", requireTelegram, requireAdmin, async (req, res)
     });
   }
 });
+
+// Создание персонажа (только администратор)
+app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const {
+      name,
+      description,
+      quote,
+      rarity,
+      image_url,
+      power
+    } = req.body;
+
+    if (!name || !rarity || !Number.isInteger(Number(power)) || Number(power) <= 0) {
+      return res.status(400).json({
+        error: "Проверь имя, редкость и силу персонажа"
+      });
+    }
+
+    const allowedRarities = ["Common", "Rare", "Epic", "Legendary"];
+
+    if (!allowedRarities.includes(rarity)) {
+      return res.status(400).json({
+        error: "Неверная редкость"
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO characters
+       (name, description, quote, rarity, image_url, power)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        name,
+        description || "",
+        quote || "",
+        rarity,
+        image_url || "",
+        Number(power)
+      ]
+    );
+
+    res.status(201).json(result.rows[0]);
+
+  } catch (error) {
+    console.error("Character creation error:", error.message);
+
+    res.status(500).json({
+      error: "Не удалось создать персонажа"
+    });
+  }
+});
 app.get("/api/characters", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -407,54 +465,7 @@ app.post("/api/exchange", requireTelegram, async (req, res) => {
   }
 });
 
-  app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
-  if (!pool) {
-    return res.status(500).json({
-      error: "Database is not configured"
-    });
-  }
-
-  const { name, description, quote, rarity, image_url, power } = req.body;
-
-  if (!name || !rarity || !Number.isInteger(Number(power)) || Number(power) <= 0) {
-    return res.status(400).json({
-      error: "Проверь имя, редкость и силу персонажа"
-    });
-  }
-
-  const allowedRarities = ["common", "rare", "epic", "legendary"];
-
-if (!allowedRarities.includes(rarity)) {
-  return res.status(400).json({
-    error: "Неверная редкость"
-  });
-}
-
-  try {
-    const result = await pool.query(
-      `INSERT INTO characters
-       (name, description, quote, rarity, image_url, power)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING *`,
-      [
-        name,
-        description || "",
-        quote || "",
-        rarity,
-        image_url || "",
-        Number(power)
-      ]
-    );
-
-    res.status(201).json(result.rows[0]);
-  } catch (error) {
-    console.error("Character creation error:", error.message);
-
-    res.status(500).json({
-      error: "Не удалось создать персонажа"
-    });
-  }
-});
+ 
 app.post("/api/cases/open", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -532,6 +543,39 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
 
   } finally {
     client.release();
+  }
+});
+
+// История обменов игрока
+app.get("/api/exchange/history", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         inventory_id,
+         amount,
+         reason,
+         created_at
+       FROM xp_transactions
+       WHERE telegram_id = $1
+         AND inventory_id IS NOT NULL
+       ORDER BY created_at DESC`,
+      [req.telegramUser.id]
+    );
+
+    res.json(result.rows);
+
+  } catch (error) {
+    console.error("Exchange history loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load exchange history"
+    });
   }
 });
 
