@@ -218,7 +218,7 @@ app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res
       });
     }
 
-    const allowedRarities = ["Common", "Rare", "Epic", "Legendary"];
+    const allowedRarities = ["common", "rare", "epic", "legendary"];
 
     if (!allowedRarities.includes(rarity)) {
       return res.status(400).json({
