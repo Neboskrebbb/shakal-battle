@@ -669,7 +669,8 @@ async function openCase(caseType, button) {
 
 document.addEventListener("DOMContentLoaded", loadPlayer);
 
-let rouletteButton = null;
+let rouletteButton = null;let exchangeCards = [];
+let selectedExchangeCard = null;
 
 function startRoulette(winner) {
   const screen = document.querySelector("#roulette-screen");
@@ -878,7 +879,7 @@ async function openExchange() {
       throw new Error("Не удалось загрузить карты");
     }
 
-    const cards = await response.json();
+    const cards = await response.json();exchangeCards = cards;
 
     if (cards.length === 0) {
       list.innerHTML = "У ТЕБЯ ПОКА НЕТ КАРТ ДЛЯ ОБМЕНА.";
@@ -902,7 +903,72 @@ async function openExchange() {
   }
 }
 
-// ЗАКРЫТИЕ ОБМЕННИКА
+//// ВЫБОР КАРТЫ ДЛЯ ОБМЕНА
+function selectExchangeCard(inventoryId) {
+  selectedExchangeCard = exchangeCards.find(
+    card => Number(card.inventory_id) === Number(inventoryId)
+  );
+
+  if (!selectedExchangeCard) {
+    alert("Карта не найдена");
+    return;
+  }
+
+  document.querySelector("#exchange-slot").style.display = "block";
+
+  document.querySelector("#exchange-selected-card").innerHTML = `
+    <img src="${selectedExchangeCard.image_url || ""}" alt="${selectedExchangeCard.name}">
+    <strong>${selectedExchangeCard.name}</strong>
+    <small>${selectedExchangeCard.rarity.toUpperCase()}</small>
+  `;
+
+  document.querySelector("#exchange-reward").textContent =
+    `+${selectedExchangeCard.exchange_xp} XP`;
+}
+
+// ПОДТВЕРЖДЕНИЕ ОБМЕНА
+async function confirmExchange() {
+  if (!selectedExchangeCard) {
+    alert("Сначала выбери карту");
+    return;
+  }
+
+  const button = document.querySelector("#exchange-confirm");
+
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ОБМЕНИВАЕМ...";
+
+  try {
+    const response = await fetch("/api/exchange", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-telegram-init-data": tg.initData
+      },
+      body: JSON.stringify({
+        inventory_id: selectedExchangeCard.inventory_id
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Ошибка обмена");
+    }
+
+    alert(`Успешно! Получено ${result.xp_received} XP`);
+
+    await loadPlayer();
+    await openExchange();
+
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+    button.textContent = "ОБМЕНЯТЬ";
+  }
+}// ЗАКРЫТИЕ ОБМЕННИКА
 function closeExchange() {
   document.querySelector("#exchange-screen").style.display = "none";
   document.querySelector("main").style.display = "block";
@@ -1107,9 +1173,9 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
     <div class="exchange-reward" id="exchange-reward"></div>
 
-    <button id="exchange-confirm">
-      ОБМЕНЯТЬ
-    </button>
+   <button id="exchange-confirm" onclick="confirmExchange()">
+  ОБМЕНЯТЬ
+</button>
   </div>
 
   <button id="exchange-back" onclick="closeExchange()">
