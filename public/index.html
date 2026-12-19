@@ -585,8 +585,16 @@ function startRoulette(winner) {
     '.case-card button[disabled]'
   );
 
-  result.style.display = "none";
-  winnerBox.innerHTML = "";
+ result.style.display = "none";
+result.style.animation = "none";
+
+winnerBox.innerHTML = "";
+winnerBox.style.animation = "none";
+
+void result.offsetWidth;
+
+result.style.animation = "";
+winnerBox.style.animation = "";
 
   const characters = [
     {
