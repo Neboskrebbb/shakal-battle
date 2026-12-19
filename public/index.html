@@ -896,6 +896,7 @@ function closeRoulette() {
   }
 }
   async function openCollection() {
+     
   document.querySelector("main").style.display = "none";
 document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#collection").style.display = "block";
@@ -964,6 +965,20 @@ function closeCollection() {
   checkAdmin();
 }// ОТКРЫТИЕ ОБМЕННИКА
 async function openExchange() {
+  selectedExchangeCard = null;
+
+  document.querySelector("#exchange-confirm").style.display = "block";
+  document.querySelector("#exchange-confirm").disabled = false;
+  document.querySelector("#exchange-confirm").textContent = "ОБМЕНЯТЬ";
+
+  document.querySelector("#exchange-claim").style.display = "none";
+  document.querySelector("#exchange-claim").disabled = false;
+  document.querySelector("#exchange-claim").textContent = "ПОЛУЧИТЬ";
+
+  document.querySelector("#exchange-reward").style.display = "block";
+  document.querySelector("#exchange-cards").style.pointerEvents = "auto";
+  document.querySelector("#exchange-back").disabled = false;
+
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#collection").style.display = "none";
@@ -1055,6 +1070,8 @@ async function confirmExchange() {
   button.disabled = true;
   button.textContent = "ОБМЕНИВАЕМ...";
 
+  document.querySelector("#exchange-cards").style.pointerEvents = "none";
+
   try {
     const response = await fetch("/api/exchange", {
       method: "POST",
@@ -1073,18 +1090,124 @@ async function confirmExchange() {
       throw new Error(result.error || "Ошибка обмена");
     }
 
-    alert(`Обмен выполнен! Получено ${result.xp_received} XP`);
-
-    await loadPlayer();
-    await openExchange();
+    await animateExchange(result.xp_received);
 
   } catch (error) {
     alert(error.message);
+
     button.disabled = false;
     button.textContent = "ОБМЕНЯТЬ";
-   }
+
+    document.querySelector("#exchange-cards").style.pointerEvents = "auto";
+  }
+}
+// АНИМАЦИЯ РАЗРУШЕНИЯ КАРТЫ
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+async function animateExchange(xp) {
+  const selected = document.querySelector("#exchange-selected-card");
+  const image = selected.querySelector("img");
+  const confirmButton = document.querySelector("#exchange-confirm");
+  const claimButton = document.querySelector("#exchange-claim");
+  const reward = document.querySelector("#exchange-reward");
+  const backButton = document.querySelector("#exchange-back");
+
+  backButton.disabled = true;
+
+  // ЭТАП 1. ТРЯСКА — РОВНО 3 СЕКУНДЫ
+  selected.classList.add("exchange-shaking");
+
+  await wait(3000);
+
+  selected.classList.remove("exchange-shaking");
+
+  // ЭТАП 2. РАЗРУШЕНИЕ НА ОСКОЛКИ
+  const shardsContainer = document.createElement("div");
+
+  shardsContainer.style.position = "absolute";
+  shardsContainer.style.left = image.offsetLeft + "px";
+  shardsContainer.style.top = image.offsetTop + "px";
+  shardsContainer.style.width = image.offsetWidth + "px";
+  shardsContainer.style.height = image.offsetHeight + "px";
+  shardsContainer.style.pointerEvents = "none";
+  shardsContainer.style.zIndex = "10";
+
+  selected.appendChild(shardsContainer);
+
+  const rows = 6;
+  const columns = 4;
+
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < columns; col++) {
+      const shard = document.createElement("div");
+
+      shard.className = "exchange-shard";
+
+      shard.style.width = (100 / columns) + "%";
+      shard.style.height = (100 / rows) + "%";
+      shard.style.left = (col * 100 / columns) + "%";
+      shard.style.top = (row * 100 / rows) + "%";
+
+      shard.style.backgroundImage = `url("${image.src}")`;
+      shard.style.backgroundSize = `${columns * 100}% ${rows * 100}%`;
+      shard.style.backgroundPosition =
+        `${col * 100 / (columns - 1)}% ${row * 100 / (rows - 1)}%`;
+
+      shard.style.setProperty(
+        "--dx",
+        (Math.random() * 240 - 120) + "px"
+      );
+
+      shard.style.setProperty(
+        "--dy",
+        (Math.random() * 240 - 120) + "px"
+      );
+
+      shard.style.setProperty(
+        "--rotation",
+        (Math.random() * 360 - 180) + "deg"
+      );
+
+      shardsContainer.appendChild(shard);
+    }
+  }
+
+  image.style.visibility = "hidden";
+
+  await wait(1400);
+
+  // ЭТАП 3. ПОЯВЛЕНИЕ XP
+  shardsContainer.remove();
+  selected.innerHTML = `
+    <div class="exchange-xp-reveal"
+      style="color:#ffb52e;font-size:38px;font-weight:900;padding:35px 0;">
+      +${xp} XP
+    </div>
+  `;
+
+  reward.style.display = "none";
+  confirmButton.style.display = "none";
+  claimButton.style.display = "block";
+}
+
+// ПОЛУЧЕНИЕ XP И ЗАВЕРШЕНИЕ ОБМЕНА
+async function claimExchange() {
+  const claimButton = document.querySelector("#exchange-claim");
+
+  claimButton.disabled = true;
+  claimButton.textContent = "ЗАГРУЗКА...";
+
+  await loadPlayer();
+
+  selectedExchangeCard = null;
+
+  document.querySelector("#exchange-cards").style.pointerEvents = "auto";
+  document.querySelector("#exchange-back").disabled = false;
+
+  await openExchange();
+}
 // ЗАКРЫТИЕ ОБМЕННИКА
 function closeExchange() {
   document.querySelector("#exchange-screen").style.display = "none";
