@@ -367,6 +367,23 @@
   background: #292929;
   border: 2px solid #777;
   text-align: center;
+}.roulette-winner-card {
+  animation: winnerGlow 1.8s ease-in-out infinite;
+}
+
+@keyframes winnerGlow {
+  0%, 100% {
+    border-color: #a95716;
+    box-shadow: 0 0 5px rgba(255, 140, 35, 0.25);
+  }
+
+  50% {
+    border-color: #ffad42;
+    box-shadow:
+      0 0 12px rgba(255, 140, 35, 0.8),
+      0 0 25px rgba(255, 110, 20, 0.5),
+      inset 0 0 12px rgba(255, 140, 35, 0.2);
+  }
 }
 
 .roulette-card img {
@@ -536,7 +553,9 @@ function startRoulette(winner) {
       : characters[Math.floor(Math.random() * characters.length)];
 
     const card = document.createElement("div");
-    card.className = "roulette-card";
+   card.className = i === winnerIndex
+  ? "roulette-card roulette-winner-card"
+  : "roulette-card";
 
     card.innerHTML = `
       <img src="${character.image_url || ""}">
