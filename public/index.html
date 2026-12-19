@@ -1035,6 +1035,7 @@ function selectExchangeCard(inventoryId) {
 }
 
 // ПОДТВЕРЖДЕНИЕ ОБМЕНА
+
 async function confirmExchange() {
   if (!selectedExchangeCard) {
     alert("Сначала выбери карту");
@@ -1044,6 +1045,12 @@ async function confirmExchange() {
   const button = document.querySelector("#exchange-confirm");
 
   if (button.disabled) return;
+
+  const confirmed = confirm(
+    `ВНИМАНИЕ!\n\nКарта "${selectedExchangeCard.name}" будет удалена из коллекции навсегда.\n\nТы получишь ${selectedExchangeCard.exchange_xp} XP.\n\nПродолжить обмен?`
+  );
+
+  if (!confirmed) return;
 
   button.disabled = true;
   button.textContent = "ОБМЕНИВАЕМ...";
@@ -1066,7 +1073,7 @@ async function confirmExchange() {
       throw new Error(result.error || "Ошибка обмена");
     }
 
-    alert(`Успешно! Получено ${result.xp_received} XP`);
+    alert(`Обмен выполнен! Получено ${result.xp_received} XP`);
 
     await loadPlayer();
     await openExchange();
@@ -1075,8 +1082,10 @@ async function confirmExchange() {
     alert(error.message);
     button.disabled = false;
     button.textContent = "ОБМЕНЯТЬ";
-  }
-}// ЗАКРЫТИЕ ОБМЕННИКА
+   }
+}
+
+// ЗАКРЫТИЕ ОБМЕННИКА
 function closeExchange() {
   document.querySelector("#exchange-screen").style.display = "none";
   document.querySelector("main").style.display = "block";
@@ -1276,11 +1285,15 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
     <div id="exchange-selected-card"></div>
 
-    <div class="exchange-reward" id="exchange-reward"></div>
+   <div class="exchange-reward" id="exchange-reward"></div>
 
-    <button id="exchange-confirm" onclick="confirmExchange()">
-      ОБМЕНЯТЬ
-    </button>
+<button id="exchange-confirm" onclick="confirmExchange()">
+  ОБМЕНЯТЬ
+</button>
+
+<button id="exchange-claim" style="display: none;" onclick="claimExchange()">
+  ПОЛУЧИТЬ
+</button>
   </div>
 
   <div class="exchange-subtitle">
