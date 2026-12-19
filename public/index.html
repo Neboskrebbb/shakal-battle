@@ -339,18 +339,60 @@ async function loadPlayer() {
       player.first_name || "НОВИЧОК";
 
     document.querySelector(".profile small").textContent =
-  player.username ? "@" + player.username : "Твой профиль";
+      player.username ? "@" + player.username : "Твой профиль";
 
-document.querySelector("#player-xp").textContent =
-  (player.xp || 0) + " XP";
+    document.querySelector("#player-xp").textContent =
+      (player.xp || 0) + " XP";
+
     document.querySelector("#player-wins").textContent = player.wins || 0;
-document.querySelector("#player-losses").textContent = player.losses || 0;
+    document.querySelector("#player-losses").textContent = player.losses || 0;
+
   } catch (error) {
     console.error("Ошибка загрузки профиля:", error);
   }
 }
 
-loadPlayer();
+async function openCase(caseType, button) {
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ОТКРЫВАЕМ...";
+
+  try {
+    const response = await fetch("/api/cases/open", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-telegram-init-data": tg.initData
+      },
+      body: JSON.stringify({
+        case_type: caseType
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось открыть кейс");
+    }
+
+    alert("ВЫПАЛ: " + result.character.name);
+
+    console.log("Выигранная карточка:", result.character);
+
+    await loadPlayer();
+
+  } catch (error) {
+    alert(error.message);
+    console.error("Ошибка открытия кейса:", error);
+
+  } finally {
+    button.disabled = false;
+    button.textContent = "ОТКРЫТЬ";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", loadPlayer);
   async function openCollection() {
   document.querySelector("main").style.display = "none";
 document.querySelector("#admin-panel").style.display = "none";
@@ -558,7 +600,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png">
     <strong>COMMON</strong>
     <small>15 ⭐</small>
-    <button onclick="alert('Скоро!')">ОТКРЫТЬ</button>
+    <button onclick="openCase('common', this)">ОТКРЫТЬ</button>
   </div>
 
   <div class="case-card">
