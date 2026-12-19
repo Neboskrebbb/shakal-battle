@@ -214,7 +214,7 @@
 
     .bottom {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 8px;
       margin-top: 25px;
     }
@@ -488,7 +488,103 @@
 #roulette-screen > button {
   margin-top: 20px;
   min-width: 180px;
-}</style>
+}
+/* ОБМЕН КАРТ */
+
+#exchange-screen {
+  display: none;
+  padding: 18px;
+  min-height: 70vh;
+}
+
+#exchange-screen h2 {
+  color: #e33b2e;
+  text-align: center;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+
+.exchange-subtitle {
+  color: #aaa;
+  text-align: center;
+  font-size: 11px;
+  margin-bottom: 22px;
+}
+
+#exchange-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.exchange-card {
+  background: rgba(15,15,15,0.95);
+  border: 1px solid #777;
+  padding: 8px;
+  text-align: center;
+}
+
+.exchange-card img {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  background: #111;
+  margin-bottom: 8px;
+}
+
+.exchange-card strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.exchange-card small {
+  display: block;
+  color: #ffb52e;
+  margin-bottom: 8px;
+}
+
+.exchange-card button {
+  width: 100%;
+  font-size: 11px;
+}
+
+.exchange-slot {
+  display: none;
+  margin-top: 20px;
+  padding: 16px;
+  background: rgba(15,15,15,0.96);
+  border: 2px solid #d52c22;
+  text-align: center;
+}
+
+.exchange-slot img {
+  width: 190px;
+  max-width: 75%;
+  aspect-ratio: 2 / 3;
+  object-fit: contain;
+  display: block;
+  margin: 10px auto;
+}
+
+.exchange-reward {
+  color: #ffb52e;
+  font-size: 23px;
+  font-weight: bold;
+  margin: 15px 0;
+}
+
+#exchange-confirm {
+  width: 100%;
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+#exchange-back {
+  width: 100%;
+  margin-top: 18px;
+}
+</style>
    
 </head>
 
@@ -757,6 +853,60 @@ function closeCollection() {
   document.querySelector("#collection").style.display = "none";
   document.querySelector("main").style.display = "block";
   checkAdmin();
+}// ОТКРЫТИЕ ОБМЕННИКА
+async function openExchange() {
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#admin-panel").style.display = "none";
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "none";
+
+  document.querySelector("#exchange-screen").style.display = "block";
+
+  const list = document.querySelector("#exchange-cards");
+  list.innerHTML = "ЗАГРУЖАЕМ ТВОИ КАРТЫ...";
+
+  document.querySelector("#exchange-slot").style.display = "none";
+
+  try {
+    const response = await fetch("/api/exchange/cards", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить карты");
+    }
+
+    const cards = await response.json();
+
+    if (cards.length === 0) {
+      list.innerHTML = "У ТЕБЯ ПОКА НЕТ КАРТ ДЛЯ ОБМЕНА.";
+      return;
+    }
+
+    list.innerHTML = cards.map(card => `
+      <div class="exchange-card">
+        <img src="${card.image_url || ""}" alt="${card.name}">
+        <strong>${card.name}</strong>
+        <small>${card.rarity.toUpperCase()} · ${card.exchange_xp} XP</small>
+        <button onclick="selectExchangeCard(${card.inventory_id})">
+          ВЫБРАТЬ
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    console.error("Ошибка загрузки обменника:", error);
+    list.innerHTML = error.message;
+  }
+}
+
+// ЗАКРЫТИЕ ОБМЕННИКА
+function closeExchange() {
+  document.querySelector("#exchange-screen").style.display = "none";
+  document.querySelector("main").style.display = "block";
+  checkAdmin();
 }
   async function checkAdmin() {
   const adminPanel = document.querySelector("#admin-panel");
@@ -872,6 +1022,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <main><nav class="bottom">
   <button onclick="openCases()">КЕЙСЫ</button>
   <button onclick="openCollection()">КОЛЛЕКЦИЯ</button>
+    <button onclick="openExchange()">ОБМЕН КАРТ</button>
   <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
   <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
 </nav>
@@ -936,7 +1087,37 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <h2>МОЯ КОЛЛЕКЦИЯ</h2>
   <div id="characters-list"></div>
   <button onclick="closeCollection()">НАЗАД</button>
-</section><section id="roulette-screen">
+</section>
+
+<section id="exchange-screen">
+  <h2>ОБМЕН КАРТ</h2>
+
+  <div class="exchange-subtitle">
+    ВЫБЕРИ КАРТУ, КОТОРУЮ ХОЧЕШЬ ОБМЕНЯТЬ
+  </div>
+
+  <div id="exchange-cards">
+    ЗАГРУЗКА...
+  </div>
+
+  <div class="exchange-slot" id="exchange-slot">
+    <h3>ТВОЯ КАРТА</h3>
+
+    <div id="exchange-selected-card"></div>
+
+    <div class="exchange-reward" id="exchange-reward"></div>
+
+    <button id="exchange-confirm">
+      ОБМЕНЯТЬ
+    </button>
+  </div>
+
+  <button id="exchange-back" onclick="closeExchange()">
+    НАЗАД
+  </button>
+</section>
+
+<section id="roulette-screen">
   <h2>ОТКРЫТИЕ КЕЙСА</h2>
 
   <div class="roulette-window">
