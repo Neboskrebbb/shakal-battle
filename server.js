@@ -226,6 +226,187 @@ app.get("/api/characters", requireTelegram, async (req, res) => {
     });
   }
 });
+// Получение карт, доступных для обмена
+app.get("/api/exchange/cards", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         pi.id AS inventory_id,
+         c.id AS character_id,
+         c.name,
+         c.description,
+         c.quote,
+         c.rarity,
+         c.image_url,
+         c.power,
+         CASE c.rarity
+           WHEN 'common' THEN 10
+           WHEN 'rare' THEN 25
+           WHEN 'epic' THEN 60
+           WHEN 'legendary' THEN 150
+           ELSE 0
+         END AS exchange_xp
+       FROM player_inventory pi
+       JOIN characters c ON c.id = pi.character_id
+       WHERE pi.telegram_id = $1
+       ORDER BY pi.obtained_at DESC`,
+      [req.telegramUser.id]
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Exchange cards loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load exchange cards"
+    });
+  }
+});
+
+
+// Обмен конкретной карты на XP
+app.post("/api/exchange", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const inventoryId = String(req.body.inventory_id || "");
+
+  if (!/^[1-9]\d*$/.test(inventoryId)) {
+    return res.status(400).json({
+      error: "Invalid inventory ID"
+    });
+  }
+
+  let client;
+  let transactionStarted = false;
+
+  try {
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Блокируем выбранную карту до завершения обмена
+    const cardResult = await client.query(
+      `SELECT
+         pi.id AS inventory_id,
+         c.id AS character_id,
+         c.name,
+         c.rarity
+       FROM player_inventory pi
+       JOIN characters c ON c.id = pi.character_id
+       WHERE pi.id = $1
+         AND pi.telegram_id = $2
+       FOR UPDATE OF pi`,
+      [inventoryId, req.telegramUser.id]
+    );
+
+    if (cardResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(404).json({
+        error: "Card not found in your collection"
+      });
+    }
+
+    const card = cardResult.rows[0];
+
+    const xpRewards = {
+      common: 10,
+      rare: 25,
+      epic: 60,
+      legendary: 150
+    };
+
+    const xpAmount = xpRewards[card.rarity];
+
+    if (!xpAmount) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        error: "This card cannot be exchanged"
+      });
+    }
+
+    // Начисляем XP игроку
+    const playerResult = await client.query(
+      `UPDATE players
+       SET xp = xp + $1
+       WHERE telegram_id = $2
+       RETURNING xp`,
+      [xpAmount, req.telegramUser.id]
+    );
+
+    if (playerResult.rows.length === 0) {
+      throw new Error("Player not found");
+    }
+
+    // Записываем историю обмена
+    await client.query(
+      `INSERT INTO xp_transactions
+       (telegram_id, amount, reason, inventory_id)
+       VALUES ($1, $2, $3, $4)`,
+      [
+        req.telegramUser.id,
+        xpAmount,
+        `Обмен карты: ${card.name}`,
+        inventoryId
+      ]
+    );
+
+    // Удаляем только выбранный экземпляр карты
+    await client.query(
+      `DELETE FROM player_inventory
+       WHERE id = $1
+         AND telegram_id = $2`,
+      [inventoryId, req.telegramUser.id]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    res.json({
+      success: true,
+      exchanged_card: card.name,
+      xp_received: xpAmount,
+      total_xp: playerResult.rows[0].xp
+    });
+
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+
+    console.error("Card exchange error:", error.message);
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        error: "This card has already been exchanged"
+      });
+    }
+
+    res.status(500).json({
+      error: "Could not exchange card"
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+});
+
   app.post("/api/admin/characters", requireTelegram, requireAdmin, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
