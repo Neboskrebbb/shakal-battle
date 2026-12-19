@@ -274,6 +274,86 @@ if (!allowedRarities.includes(rarity)) {
     });
   }
 });
+app.post("/api/cases/open", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Проверяем, что игрок существует
+    await client.query(
+      `INSERT INTO players (telegram_id, username, first_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (telegram_id) DO NOTHING`,
+      [
+        req.telegramUser.id,
+        req.telegramUser.username || null,
+        req.telegramUser.first_name || null
+      ]
+    );
+
+    // Выбираем случайного COMMON-персонажа
+    const characterResult = await client.query(
+      `SELECT id, name, description, quote, rarity, image_url, power
+       FROM characters
+       WHERE rarity = 'common'
+       ORDER BY RANDOM()
+       LIMIT 1`
+    );
+
+    if (characterResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        error: "No COMMON characters available"
+      });
+    }
+
+    const character = characterResult.rows[0];
+
+    // Записываем открытие кейса
+    await client.query(
+      `INSERT INTO case_openings
+       (telegram_id, character_id, case_type, stars_paid, xp_paid)
+       VALUES ($1, $2, $3, 0, 0)`,
+      [req.telegramUser.id, character.id, "common"]
+    );
+
+    // Добавляем персонажа в инвентарь
+    await client.query(
+      `INSERT INTO player_inventory
+       (telegram_id, character_id)
+       VALUES ($1, $2)`,
+      [req.telegramUser.id, character.id]
+    );
+
+    await client.query("COMMIT");
+
+    res.json({
+      success: true,
+      character: character
+    });
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Case opening error:", error.message);
+
+    res.status(500).json({
+      error: "Could not open case"
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
