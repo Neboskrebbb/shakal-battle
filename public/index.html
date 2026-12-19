@@ -1155,16 +1155,13 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <button onclick="closeCollection()">НАЗАД</button>
 </section>
 
+
 <section id="exchange-screen">
   <h2>ОБМЕН КАРТ</h2>
 
-  <div class="exchange-subtitle">
-    ВЫБЕРИ КАРТУ, КОТОРУЮ ХОЧЕШЬ ОБМЕНЯТЬ
-  </div>
-
-  <div id="exchange-cards">
-    ЗАГРУЗКА...
-  </div>
+  <button id="exchange-back" onclick="closeExchange()">
+    НАЗАД
+  </button>
 
   <div class="exchange-slot" id="exchange-slot">
     <h3>ТВОЯ КАРТА</h3>
@@ -1173,33 +1170,16 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
     <div class="exchange-reward" id="exchange-reward"></div>
 
-   <button id="exchange-confirm" onclick="confirmExchange()">
-  ОБМЕНЯТЬ
-</button>
+    <button id="exchange-confirm" onclick="confirmExchange()">
+      ОБМЕНЯТЬ
+    </button>
   </div>
 
-  <button id="exchange-back" onclick="closeExchange()">
-    НАЗАД
-  </button>
+  <div class="exchange-subtitle">
+    ВЫБЕРИ КАРТУ, КОТОРУЮ ХОЧЕШЬ ОБМЕНЯТЬ
+  </div>
+
+  <div id="exchange-cards">
+    ЗАГРУЗКА...
+  </div>
 </section>
-
-<section id="roulette-screen">
-  <h2>ОТКРЫТИЕ КЕЙСА</h2>
-
-  <div class="roulette-window">
-    <div class="roulette-pointer"></div>
-    <div class="roulette-track" id="roulette-track"></div>
-  </div>
-
-  <div id="roulette-result">
-    <h2>ТВОЙ ВЫИГРЫШ</h2>
-    <div id="roulette-winner"></div>
-  </div>
-
-  <button onclick="closeRoulette()">ПРОДОЛЖИТЬ</button>
-</section>
-
-  <footer>SHAKAL BATTLE © 2026</footer>
-
-</body>
-</html>
