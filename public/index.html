@@ -308,7 +308,99 @@
   width: 100%;
   margin-top: 18px;
 }
-  </style>
+  
+  /* РУЛЕТКА ОТКРЫТИЯ КЕЙСА */
+
+#roulette-screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0,0,0,0.96);
+  padding: 20px 12px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+#roulette-screen h2 {
+  color: #e33b2e;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
+.roulette-window {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  height: 230px;
+  overflow: hidden;
+  border: 2px solid #d52c22;
+  background: #171717;
+}
+
+.roulette-pointer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  background: #ffb52e;
+  box-shadow: 0 0 12px #ffb52e;
+  transform: translateX(-50%);
+}
+
+.roulette-track {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  width: max-content;
+  gap: 8px;
+  transform: translateX(0);
+}
+
+.roulette-card {
+  flex: 0 0 145px;
+  height: 205px;
+  padding: 7px;
+  background: #292929;
+  border: 2px solid #777;
+  text-align: center;
+}
+
+.roulette-card img {
+  width: 100%;
+  height: 155px;
+  object-fit: contain;
+}
+
+.roulette-card strong {
+  display: block;
+  color: white;
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+#roulette-result {
+  display: none;
+  text-align: center;
+  margin-top: 20px;
+  color: white;
+}
+
+#roulette-result img {
+  width: 170px;
+  max-width: 60vw;
+  display: block;
+  margin: 12px auto;
+  border: 2px solid #ffb52e;
+}
+
+#roulette-screen > button {
+  margin-top: 20px;
+  min-width: 180px;
+}</style>
    
 </head>
 
@@ -376,23 +468,130 @@ async function openCase(caseType, button) {
       throw new Error(result.error || "Не удалось открыть кейс");
     }
 
-    alert("ВЫПАЛ: " + result.character.name);
-
     console.log("Выигранная карточка:", result.character);
 
     await loadPlayer();
+
+    startRoulette(result.character);
 
   } catch (error) {
     alert(error.message);
     console.error("Ошибка открытия кейса:", error);
 
-  } finally {
     button.disabled = false;
     button.textContent = "ОТКРЫТЬ";
   }
 }
 
 document.addEventListener("DOMContentLoaded", loadPlayer);
+
+let rouletteButton = null;
+
+function startRoulette(winner) {
+  const screen = document.querySelector("#roulette-screen");
+  const track = document.querySelector("#roulette-track");
+  const result = document.querySelector("#roulette-result");
+  const winnerBox = document.querySelector("#roulette-winner");
+
+  rouletteButton = document.querySelector(
+    '.case-card button[disabled]'
+  );
+
+  result.style.display = "none";
+  winnerBox.innerHTML = "";
+
+  const characters = [
+    {
+      name: "Инспектор Котеджа",
+      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597614/inspektorkotedja.png"
+    },
+    {
+      name: "Депутат",
+      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597900/deputat.png"
+    },
+    {
+      name: "Аменасексибабелан",
+      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597901/amenasexybabelan.png"
+    },
+    {
+      name: "Doublegnatik",
+      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597901/doublegnatik.png"
+    },
+    {
+      name: "Тузобур",
+      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797624830/tuzobur.png"
+    }
+  ];
+
+  const winnerIndex = 35;
+  const totalCards = 45;
+
+  track.style.transition = "none";
+  track.style.transform = "translateX(0)";
+  track.innerHTML = "";
+
+  for (let i = 0; i < totalCards; i++) {
+    const character = i === winnerIndex
+      ? winner
+      : characters[Math.floor(Math.random() * characters.length)];
+
+    const card = document.createElement("div");
+    card.className = "roulette-card";
+
+    card.innerHTML = `
+      <img src="${character.image_url || ""}">
+      <strong>${character.name}</strong>
+    `;
+
+    track.appendChild(card);
+  }
+
+  screen.style.display = "flex";
+
+  const windowElement = document.querySelector(".roulette-window");
+  const cardWidth = 153;
+  const winnerPosition = winnerIndex * cardWidth;
+  const offset = windowElement.clientWidth / 2 - winnerPosition - 72.5;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      track.style.transition =
+        "transform 6s cubic-bezier(0.12, 0.75, 0.15, 1)";
+
+      track.style.transform = `translateX(${offset}px)`;
+    });
+  });
+
+  track.addEventListener("transitionend", function animationFinished() {
+    track.removeEventListener("transitionend", animationFinished);
+
+    winnerBox.innerHTML = `
+      <img src="${winner.image_url || ""}">
+      <h3>${winner.name}</h3>
+      <p>Сила: ${winner.power}</p>
+      <p>Редкость: ${winner.rarity}</p>
+    `;
+
+    result.style.display = "block";
+
+    if (rouletteButton) {
+      rouletteButton.disabled = false;
+      rouletteButton.textContent = "ОТКРЫТЬ";
+    }
+  });
+}
+
+function closeRoulette() {
+  document.querySelector("#roulette-screen").style.display = "none";
+  document.querySelector("#roulette-track").innerHTML = "";
+  document.querySelector("#roulette-result").style.display = "none";
+
+  if (rouletteButton) {
+    rouletteButton.disabled = false;
+    rouletteButton.textContent = "ОТКРЫТЬ";
+    rouletteButton = null;
+  }
+}
   async function openCollection() {
   document.querySelector("main").style.display = "none";
 document.querySelector("#admin-panel").style.display = "none";
@@ -639,6 +838,20 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <h2>МОЯ КОЛЛЕКЦИЯ</h2>
   <div id="characters-list"></div>
   <button onclick="closeCollection()">НАЗАД</button>
+</section><section id="roulette-screen">
+  <h2>ОТКРЫТИЕ КЕЙСА</h2>
+
+  <div class="roulette-window">
+    <div class="roulette-pointer"></div>
+    <div class="roulette-track" id="roulette-track"></div>
+  </div>
+
+  <div id="roulette-result">
+    <h2>ТВОЙ ВЫИГРЫШ</h2>
+    <div id="roulette-winner"></div>
+  </div>
+
+  <button onclick="closeRoulette()">ПРОДОЛЖИТЬ</button>
 </section>
 
   <footer>SHAKAL BATTLE © 2026</footer>
