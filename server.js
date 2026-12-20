@@ -775,6 +775,62 @@ app.post("/api/matchmaking/leave", requireTelegram, async (req, res) => {
     client.release();
   }
 });
+
+// Получить информацию о матче
+app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const matchId = req.params.matchId;
+  const telegramId = req.telegramUser.id;
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         m.id,
+         m.player1_id,
+         m.player2_id,
+         m.player1_character_id,
+         m.player2_character_id,
+         m.status,
+         p1.username AS player1_username,
+         p2.username AS player2_username,
+         ms1.character_id AS player1_selection,
+         ms2.character_id AS player2_selection
+       FROM matches m
+       JOIN players p1 ON p1.telegram_id = m.player1_id
+       JOIN players p2 ON p2.telegram_id = m.player2_id
+       LEFT JOIN match_selections ms1
+         ON ms1.match_id = m.id
+        AND ms1.telegram_id = m.player1_id
+       LEFT JOIN match_selections ms2
+         ON ms2.match_id = m.id
+        AND ms2.telegram_id = m.player2_id
+       WHERE m.id = $1
+         AND (m.player1_id = $2 OR m.player2_id = $2)`,
+      [matchId, telegramId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: "Матч не найден"
+      });
+    }
+
+    res.json(result.rows[0]);
+
+  } catch (error) {
+    console.error("Match loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load match"
+    });
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
