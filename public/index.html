@@ -714,14 +714,19 @@ let selectedBattleCharacter = null;
 let matchmakingActive = false;
 
 // Начать поиск соперника
+
+// НАЧАТЬ ПОИСК СОПЕРНИКА
 async function startMatchmaking() {
   if (matchmakingActive) return;
 
   matchmakingActive = true;
 
   const button = document.querySelector(".battle");
+  const cancelButton = document.querySelector("#cancel-matchmaking-button");
+
   button.disabled = true;
-  button.textContent = "🔍 ИЩЕМ СОПЕРНИКА...";
+  button.textContent = "🔍 ПОИСК СОПЕРНИКА...";
+  cancelButton.disabled = false;
 
   try {
     const response = await fetch("/api/matchmaking/join", {
@@ -738,29 +743,36 @@ async function startMatchmaking() {
     }
 
     if (result.status === "matched") {
-  matchmakingActive = false;
-  button.disabled = false;
-  button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+      clearInterval(matchmakingTimer);
+      matchmakingTimer = null;
+      matchmakingActive = false;
 
-  openBattleSelection(result.match_id);
-  return;
-}
+      button.disabled = false;
+      button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+      cancelButton.style.display = "none";
 
-    button.textContent = "🔍 ПОИСК СОПЕРНИКА...";
-
+      openBattleSelection(result.match_id);
+      return;
+    }
+    cancelButton.style.display = "block";
+    cancelButton.disabled = false;
+    cancelButton.textContent = "ОТМЕНИТЬ ПОИСК";
     matchmakingTimer = setInterval(checkMatchmakingStatus, 2000);
 
   } catch (error) {
     alert(error.message);
+
     matchmakingActive = false;
     button.disabled = false;
     button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+    cancelButton.style.display = "none";
   }
 }
 
-// Проверять, найден ли соперник
+// ПРОВЕРКА ПОИСКА
 async function checkMatchmakingStatus() {
   const button = document.querySelector(".battle");
+  const cancelButton = document.querySelector("#cancel-matchmaking-button");
 
   try {
     const response = await fetch("/api/matchmaking/status", {
@@ -782,12 +794,82 @@ async function checkMatchmakingStatus() {
 
       button.disabled = false;
       button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+      cancelButton.style.display = "none";
 
-            openBattleSelection(result.match_id);
+      openBattleSelection(result.match_id);
+      return;
+    }
+
+    if (result.status === "idle") {
+      clearInterval(matchmakingTimer);
+      matchmakingTimer = null;
+      matchmakingActive = false;
+
+      button.disabled = false;
+      button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+      cancelButton.style.display = "none";
     }
 
   } catch (error) {
     console.error("Ошибка проверки поиска:", error);
+  }
+}
+
+// ОТМЕНА ПОИСКА
+async function cancelMatchmaking() {
+  const button = document.querySelector(".battle");
+  const cancelButton = document.querySelector("#cancel-matchmaking-button");
+
+  if (!matchmakingActive) return;
+
+  cancelButton.disabled = true;
+  cancelButton.textContent = "ОТМЕНЯЕМ...";
+
+  try {
+    const response = await fetch("/api/matchmaking/leave", {
+      method: "POST",
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось отменить поиск");
+    }
+
+    clearInterval(matchmakingTimer);
+    matchmakingTimer = null;
+
+    // Проверяем, не успел ли найтись соперник
+    const statusResponse = await fetch("/api/matchmaking/status", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const statusResult = await statusResponse.json();
+
+    matchmakingActive = false;
+
+    button.disabled = false;
+    button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+    cancelButton.style.display = "none";
+    cancelButton.disabled = false;
+    cancelButton.textContent = "ОТМЕНИТЬ ПОИСК";
+
+    if (statusResponse.ok && statusResult.status === "matched") {
+      openBattleSelection(statusResult.match_id);
+      return;
+    }
+
+    alert("ПОИСК СОПЕРНИКА ОТМЕНЁН");
+
+  } catch (error) {
+    alert(error.message);
+    cancelButton.disabled = false;
+    cancelButton.textContent = "ОТМЕНИТЬ ПОИСК";
   }
 }
 
@@ -1848,10 +1930,13 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
    <button class="battle" onclick="startMatchmaking()">
   ⚔️ НАЙТИ СОПЕРНИКА
 </button>
-    
 
-    
-    
+    <button
+  id="cancel-matchmaking-button"
+  onclick="cancelMatchmaking()"
+  style="display:none; width:100%; margin-top:10px; background:#555;">
+  ОТМЕНИТЬ ПОИСК
+</button>
 
   </main>
   <section id="cases-screen" style="display: none; padding: 18px;">
