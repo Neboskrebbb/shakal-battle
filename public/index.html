@@ -2203,148 +2203,272 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
  
 <!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
-<section id="battle-selection-screen"
-  style="display:none; padding:18px; min-height:70vh;">
 
-  <h2 style="color:#e33b2e; text-align:center; letter-spacing:2px;">
-    ⚔️ ВЫБОР БОЙЦА
-  </h2>
-
-  <p id="battle-match-info"
-    style="text-align:center; color:#ffb52e;">
-    МАТЧ
-  </p>
-
-  <!-- ПРОФИЛЬ СОПЕРНИКА -->
-<div id="battle-opponent-info"
-  style="display:none; margin:15px 0 20px; padding:15px; background:rgba(20,20,20,0.95); border:1px solid #d52c22; text-align:center;">
-
-  <div style="color:#e33b2e; font-size:12px; font-weight:bold; margin-bottom:10px;">
-    ТВОЙ СОПЕРНИК
-  </div>
-
-  <img id="battle-opponent-avatar"
-    src=""
-    style="width:85px; height:85px; border-radius:50%; object-fit:cover; border:2px solid #d52c22; background:#333;">
-
-  <div id="battle-opponent-name"
-    style="font-size:17px; font-weight:bold; margin-top:10px;">
-  </div>
-
-  <div id="battle-opponent-username"
-    style="font-size:12px; color:#aaa; margin-top:5px;">
-  </div>
-</div>
-
-  <p id="battle-selection-status"
-    style="text-align:center; color:#ccc;">
-    ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
-  </p>
-
-  <!-- ПАНЕЛЬ ВЫБРАННОГО БОЙЦА СВЕРХУ -->
-  <div id="battle-selected-info"
-    style="display:none; margin:15px 0; padding:15px; background:#222; border:1px solid #d52c22; text-align:center;">
-  </div>
-
-  <button id="battle-confirm-button"
-    onclick="confirmBattleCharacter()"
-    style="display:none; width:100%; margin-bottom:20px;">
-    ВЫБРАТЬ ЭТОГО БОЙЦА
-  </button>
-
-  <button id="cancel-battle-button"
-    onclick="cancelCurrentMatch()"
-    style="display:block; width:100%; margin-bottom:20px; background:#555;">
-    ОТМЕНИТЬ МАТЧ
-</button>
-
-  <!-- СПИСОК ПЕРСОНАЖЕЙ -->
-  <div id="battle-characters-list"
-    style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
-    ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...
-  </div>
-
-</section>
-  <!-- УВЕДОМЛЕНИЕ ОБ ОТМЕНЕ МАТЧА -->
-<section id="match-cancelled-screen"
-  style="display:none; padding:25px 18px; text-align:center;">
-
-  <img
-    src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797779155/%D1%87%D0%BE%D1%80%D1%822.png"
-    style="width:120px; height:120px; object-fit:cover; border-radius:12px; display:block; margin:25px auto;">
-
-  <h2 style="color:#e33b2e;">
-    СОПЕРНИК ОТМЕНИЛ МАТЧ
-  </h2>
-
-  <button onclick="returnToMainMenu()"
-    style="width:100%; margin-top:20px;">
-    В МЕНЮ
-  </button>
-
-</section>
-  <!-- ЭКРАН БОЯ -->
 <section id="battle-screen"
-  style="display:none; padding:18px; min-height:80vh; background:#111; color:white;">
+  style="display:none; position:relative; overflow:hidden; padding:18px; min-height:80vh; background:radial-gradient(ellipse at center, #38201c 0%, #171313 55%, #080808 100%); color:white;">
 
-  <h2 style="text-align:center; color:#e33b2e; letter-spacing:3px;">
-    SHAKAL BATTLE
-  </h2>
+  <style>
+    #battle-screen .battle-title {
+      text-align:center;
+      color:#e33b2e;
+      letter-spacing:4px;
+      text-shadow:0 0 15px #e33b2e;
+    }
+
+    #battle-screen .battle-arena {
+      position:relative;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      margin-top:30px;
+      padding:15px 8px;
+      background:
+        linear-gradient(90deg, rgba(227,59,46,.12), transparent 45%, rgba(255,181,46,.12)),
+        repeating-linear-gradient(0deg, #211b19 0px, #211b19 3px, #29201d 4px, #29201d 7px);
+      border:1px solid #713329;
+      box-shadow:0 0 25px rgba(227,59,46,.18);
+    }
+
+    #battle-screen .battle-fighter {
+      flex:1;
+      min-width:0;
+      text-align:center;
+      padding:12px 7px;
+      background:rgba(10,10,10,.85);
+      border:1px solid #85352b;
+      transition:transform .3s, filter .3s;
+    }
+
+    #battle-screen .fighter-label {
+      color:#e33b2e;
+      font-size:12px;
+      font-weight:bold;
+      letter-spacing:2px;
+      margin-bottom:8px;
+    }
+
+    #battle-screen .battle-fighter img {
+      width:100%;
+      max-width:130px;
+      height:180px;
+      object-fit:contain;
+      filter:drop-shadow(0 0 8px rgba(227,59,46,.25));
+    }
+
+    #battle-screen .fighter-name {
+      font-weight:bold;
+      margin-top:7px;
+      overflow-wrap:anywhere;
+    }
+
+    #battle-screen .health-track {
+      background:#444;
+      height:12px;
+      margin-top:12px;
+      border:1px solid #777;
+      overflow:hidden;
+    }
+
+    #battle-screen .health-fill {
+      width:100%;
+      height:12px;
+      background:linear-gradient(90deg,#a31313,#ff493b);
+      transition:width .5s ease;
+    }
+
+    #battle-screen #battle-player2-health {
+      background:linear-gradient(90deg,#b36b13,#ffb52e);
+    }
+
+    #battle-screen .fighter-power {
+      margin-top:8px;
+      font-size:12px;
+      color:#ccc;
+    }
+
+    #battle-screen .battle-divider {
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+      z-index:2;
+      color:#ffb52e;
+      font-size:24px;
+      font-weight:900;
+      text-shadow:0 0 12px #ff3b20;
+      pointer-events:none;
+    }
+
+    #battle-screen #battle-fight-text {
+      text-align:center;
+      color:#ffb52e;
+      font-size:42px;
+      font-weight:900;
+      letter-spacing:5px;
+      margin-top:35px;
+      text-shadow:0 0 18px #ff3b20;
+    }
+
+    #battle-screen #battle-result-panel {
+      display:none;
+      text-align:center;
+      margin-top:25px;
+      padding:20px;
+      background:rgba(20,15,12,.96);
+      border:1px solid #ffb52e;
+      box-shadow:0 0 25px rgba(255,181,46,.2);
+    }
+
+    #battle-screen #battle-result-title {
+      color:#ffb52e;
+      text-shadow:0 0 12px #ff8c00;
+    }
+
+    #battle-screen #battle-result-xp {
+      color:#ffb52e;
+      font-weight:bold;
+    }
+
+    #battle-screen .battle-action {
+      width:100%;
+      margin-top:15px;
+      padding:15px;
+      font-weight:bold;
+      letter-spacing:2px;
+      border:1px solid #e33b2e;
+      background:#21100e;
+      color:white;
+    }
+
+    #battle-screen .battle-action:active {
+      transform:scale(.98);
+      background:#641c16;
+    }
+
+    #battle-screen.battle-shake {
+      animation:battleShake .35s linear;
+    }
+
+    @keyframes battleShake {
+      0%,100% { transform:translateX(0); }
+      20% { transform:translateX(-7px); }
+      40% { transform:translateX(7px); }
+      60% { transform:translateX(-5px); }
+      80% { transform:translateX(5px); }
+    }
+
+    #battle-screen .fighter-enter-left {
+      animation:enterLeft .7s ease-out;
+    }
+
+    #battle-screen .fighter-enter-right {
+      animation:enterRight .7s ease-out;
+    }
+
+    @keyframes enterLeft {
+      from { transform:translateX(-100px); opacity:0; }
+      to { transform:translateX(0); opacity:1; }
+    }
+
+    @keyframes enterRight {
+      from { transform:translateX(100px); opacity:0; }
+      to { transform:translateX(0); opacity:1; }
+    }
+
+    #battle-screen .battle-flash {
+      animation:battleFlash .35s ease-out;
+    }
+
+    @keyframes battleFlash {
+      0% { filter:brightness(1); }
+      40% { filter:brightness(2.5); }
+      100% { filter:brightness(1); }
+    }
+
+    @media(max-width:380px) {
+      #battle-screen .battle-arena {
+        gap:7px;
+        padding:10px 5px;
+      }
+
+      #battle-screen .battle-fighter img {
+        height:145px;
+      }
+
+      #battle-screen #battle-fight-text {
+        font-size:34px;
+      }
+    }
+  </style>
+
+  <h2 class="battle-title">SHAKAL BATTLE</h2>
 
   <p id="battle-arena-status"
-    style="text-align:center; color:#ffb52e; font-weight:bold;">
+    style="text-align:center;color:#ffb52e;font-weight:bold;">
     ПОДГОТОВКА К БОЮ
   </p>
 
-  <div style="display:flex; justify-content:space-between; gap:12px; margin-top:30px;">
+  <div class="battle-arena">
 
     <div id="battle-player1"
-      style="flex:1; text-align:center; background:#222; padding:12px; border:1px solid #e33b2e;">
-      <div style="color:#e33b2e; font-weight:bold;">ИГРОК 1</div>
-      <img id="battle-player1-image"
-        style="width:100%; max-width:130px; height:180px; object-fit:contain;">
-      <div id="battle-player1-name">ОЖИДАНИЕ</div>
-      <div style="background:#555; height:12px; margin-top:12px;">
-        <div id="battle-player1-health"
-          style="width:100%; height:12px; background:#e33b2e;"></div>
+      class="battle-fighter">
+      <div class="fighter-label">ИГРОК 1</div>
+
+      <img id="battle-player1-image" src="">
+
+      <div id="battle-player1-name" class="fighter-name">
+        ОЖИДАНИЕ
       </div>
-      <div id="battle-player1-power">СИЛА: —</div>
+
+      <div class="health-track">
+        <div id="battle-player1-health" class="health-fill"></div>
+      </div>
+
+      <div id="battle-player1-power" class="fighter-power">
+        СИЛА: —
+      </div>
     </div>
 
+    <div class="battle-divider">VS</div>
+
     <div id="battle-player2"
-      style="flex:1; text-align:center; background:#222; padding:12px; border:1px solid #e33b2e;">
-      <div style="color:#e33b2e; font-weight:bold;">ИГРОК 2</div>
-      <img id="battle-player2-image"
-        style="width:100%; max-width:130px; height:180px; object-fit:contain;">
-      <div id="battle-player2-name">ОЖИДАНИЕ</div>
-      <div style="background:#555; height:12px; margin-top:12px;">
-        <div id="battle-player2-health"
-          style="width:100%; height:12px; background:#e33b2e;"></div>
+      class="battle-fighter">
+      <div class="fighter-label">ИГРОК 2</div>
+
+      <img id="battle-player2-image" src="">
+
+      <div id="battle-player2-name" class="fighter-name">
+        ОЖИДАНИЕ
       </div>
-      <div id="battle-player2-power">СИЛА: —</div>
+
+      <div class="health-track">
+        <div id="battle-player2-health" class="health-fill"></div>
+      </div>
+
+      <div id="battle-player2-power" class="fighter-power">
+        СИЛА: —
+      </div>
     </div>
 
   </div>
 
-  <h1 id="battle-fight-text"
-    style="text-align:center; color:#ffb52e; font-size:42px; margin-top:35px;">
-  </h1>
+  <h1 id="battle-fight-text"></h1>
 
-  <div id="battle-result-panel"
-    style="display:none; text-align:center; margin-top:25px; padding:20px; background:#222; border:1px solid #ffb52e;">
-    <h2 id="battle-result-title" style="color:#ffb52e;"></h2>
+  <div id="battle-result-panel">
+    <h2 id="battle-result-title"></h2>
     <p id="battle-result-description"></p>
-    <p id="battle-result-xp" style="color:#ffb52e; font-weight:bold;"></p>
+    <p id="battle-result-xp"></p>
   </div>
 
   <button id="battle-start-button"
+    class="battle-action"
     onclick="startBattle()"
-    style="display:none; width:100%; margin-top:25px;">
+    style="display:none;">
     НАЧАТЬ БОЙ
   </button>
 
   <button onclick="location.reload()"
-    style="width:100%; margin-top:12px;">
+    class="battle-action">
     ВЕРНУТЬСЯ
   </button>
 
