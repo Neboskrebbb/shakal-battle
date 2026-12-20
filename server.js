@@ -789,30 +789,53 @@ app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT
-         m.id,
-         m.player1_id,
-         m.player2_id,
-         m.player1_character_id,
-         m.player2_character_id,
-         m.status,
-         p1.username AS player1_username,
-         p2.username AS player2_username,
-         ms1.character_id AS player1_selection,
-         ms2.character_id AS player2_selection
-       FROM matches m
-       JOIN players p1 ON p1.telegram_id = m.player1_id
-       JOIN players p2 ON p2.telegram_id = m.player2_id
-       LEFT JOIN match_selections ms1
-         ON ms1.match_id = m.id
-        AND ms1.telegram_id = m.player1_id
-       LEFT JOIN match_selections ms2
-         ON ms2.match_id = m.id
-        AND ms2.telegram_id = m.player2_id
-       WHERE m.id = $1
-         AND (m.player1_id = $2 OR m.player2_id = $2)`,
-      [matchId, telegramId]
-    );
+     `SELECT
+   m.id,
+   m.player1_id,
+   m.player2_id,
+   m.player1_character_id,
+   m.player2_character_id,
+   m.status,
+
+   p1.username AS player1_username,
+   p2.username AS player2_username,
+
+   ms1.character_id AS player1_selection,
+   ms2.character_id AS player2_selection,
+
+   c1.name AS player1_character_name,
+   c1.image_url AS player1_character_image,
+   c1.rarity AS player1_character_rarity,
+   c1.power AS player1_character_power,
+
+   c2.name AS player2_character_name,
+   c2.image_url AS player2_character_image,
+   c2.rarity AS player2_character_rarity,
+   c2.power AS player2_character_power
+
+ FROM matches m
+
+ JOIN players p1 ON p1.telegram_id = m.player1_id
+ JOIN players p2 ON p2.telegram_id = m.player2_id
+
+ LEFT JOIN match_selections ms1
+   ON ms1.match_id = m.id
+  AND ms1.telegram_id = m.player1_id
+
+ LEFT JOIN match_selections ms2
+   ON ms2.match_id = m.id
+  AND ms2.telegram_id = m.player2_id
+
+ LEFT JOIN characters c1
+   ON c1.id = m.player1_character_id
+
+ LEFT JOIN characters c2
+   ON c2.id = m.player2_character_id
+
+ WHERE m.id = $1
+   AND (m.player1_id = $2 OR m.player2_id = $2)`,
+[matchId, telegramId]
+);
 
     if (result.rows.length === 0) {
       return res.status(404).json({
