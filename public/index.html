@@ -990,6 +990,8 @@ async function confirmBattleCharacter() {
 
   const button = document.querySelector("#battle-confirm-button");
   const status = document.querySelector("#battle-selection-status");
+  // ОТОБРАЖЕНИЕ ПРОФИЛЯ СОПЕРНИКА
+
 
   button.disabled = true;
   button.textContent = "ОТПРАВЛЯЕМ...";
@@ -1087,7 +1089,36 @@ cancelSound.play().catch(error => {
     }
 
     const status = document.querySelector("#battle-selection-status");
+// ОТОБРАЖЕНИЕ ПРОФИЛЯ СОПЕРНИКА
+const me = String(tg.initDataUnsafe.user.id);
 
+const opponentIsPlayer1 = String(result.player1_id) !== me;
+
+const opponent = opponentIsPlayer1
+  ? {
+      name: result.player1_first_name,
+      username: result.player1_username,
+      photo: result.player1_photo_url
+    }
+  : {
+      name: result.player2_first_name,
+      username: result.player2_username,
+      photo: result.player2_photo_url
+    };
+
+const opponentInfo = document.querySelector("#battle-opponent-info");
+const opponentAvatar = document.querySelector("#battle-opponent-avatar");
+
+document.querySelector("#battle-opponent-name").textContent =
+  opponent.name || "ИГРОК";
+
+document.querySelector("#battle-opponent-username").textContent =
+  opponent.username ? "@" + opponent.username : "БЕЗ НИКНЕЙМА";
+
+opponentAvatar.src = opponent.photo || "";
+opponentAvatar.style.display = opponent.photo ? "block" : "none";
+
+opponentInfo.style.display = "block";
     if (result.status === "active") {
       clearInterval(battleStatusTimer);
       battleStatusTimer = null;
@@ -2183,6 +2214,27 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     style="text-align:center; color:#ffb52e;">
     МАТЧ
   </p>
+
+  <!-- ПРОФИЛЬ СОПЕРНИКА -->
+<div id="battle-opponent-info"
+  style="display:none; margin:15px 0 20px; padding:15px; background:rgba(20,20,20,0.95); border:1px solid #d52c22; text-align:center;">
+
+  <div style="color:#e33b2e; font-size:12px; font-weight:bold; margin-bottom:10px;">
+    ТВОЙ СОПЕРНИК
+  </div>
+
+  <img id="battle-opponent-avatar"
+    src=""
+    style="width:85px; height:85px; border-radius:50%; object-fit:cover; border:2px solid #d52c22; background:#333;">
+
+  <div id="battle-opponent-name"
+    style="font-size:17px; font-weight:bold; margin-top:10px;">
+  </div>
+
+  <div id="battle-opponent-username"
+    style="font-size:12px; color:#aaa; margin-top:5px;">
+  </div>
+</div>
 
   <p id="battle-selection-status"
     style="text-align:center; color:#ccc;">
