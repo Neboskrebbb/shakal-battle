@@ -705,6 +705,89 @@
 tg.ready();
 tg.expand();
 
+
+let matchmakingTimer = null;
+let matchmakingActive = false;
+
+// Начать поиск соперника
+async function startMatchmaking() {
+  if (matchmakingActive) return;
+
+  matchmakingActive = true;
+
+  const button = document.querySelector(".battle");
+  button.disabled = true;
+  button.textContent = "🔍 ИЩЕМ СОПЕРНИКА...";
+
+  try {
+    const response = await fetch("/api/matchmaking/join", {
+      method: "POST",
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Ошибка поиска");
+    }
+
+    if (result.status === "matched") {
+      button.textContent = "СОПЕРНИК НАЙДЕН!";
+      alert("Соперник найден! Матч №" + result.match_id);
+      matchmakingActive = false;
+      button.disabled = false;
+      button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+      return;
+    }
+
+    button.textContent = "🔍 ПОИСК СОПЕРНИКА...";
+
+    matchmakingTimer = setInterval(checkMatchmakingStatus, 2000);
+
+  } catch (error) {
+    alert(error.message);
+    matchmakingActive = false;
+    button.disabled = false;
+    button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+  }
+}
+
+// Проверять, найден ли соперник
+async function checkMatchmakingStatus() {
+  const button = document.querySelector(".battle");
+
+  try {
+    const response = await fetch("/api/matchmaking/status", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Ошибка проверки поиска");
+    }
+
+    if (result.status === "matched") {
+      clearInterval(matchmakingTimer);
+      matchmakingTimer = null;
+      matchmakingActive = false;
+
+      button.disabled = false;
+      button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+
+      alert("СОПЕРНИК НАЙДЕН! Матч №" + result.match_id);
+    }
+
+  } catch (error) {
+    console.error("Ошибка проверки поиска:", error);
+  }
+}
+
+  
 async function loadPlayer() {
   try {
     const response = await fetch("/api/me", {
@@ -1378,9 +1461,9 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
 <div class="section-title">⚔️ СРАЖЕНИЯ</div>
 
-    <button class="battle" onclick="alert('Поиск соперника скоро появится!')">
-      ⚔️ НАЙТИ СОПЕРНИКА
-    </button>
+   <button class="battle" onclick="startMatchmaking()">
+  ⚔️ НАЙТИ СОПЕРНИКА
+</button>
     
 
     
