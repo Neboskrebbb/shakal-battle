@@ -1045,6 +1045,95 @@ if (match.status === "active") {
 }
 }
 
+  // ЗАПУСК БОЯ
+async function startBattle() {
+  if (!currentMatchId) {
+    alert("Матч не найден");
+    return;
+  }
+
+  const button = document.querySelector("#battle-start-button");
+  const status = document.querySelector("#battle-arena-status");
+  const fightText = document.querySelector("#battle-fight-text");
+  const resultPanel = document.querySelector("#battle-result-panel");
+
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "БОЙ ИДЁТ...";
+  status.textContent = "⚔️ НАЧИНАЕМ СРАЖЕНИЕ!";
+  fightText.textContent = "FIGHT!";
+  resultPanel.style.display = "none";
+
+  try {
+    const response = await fetch(
+      `/api/matches/${currentMatchId}/fight`,
+      {
+        method: "POST",
+        headers: {
+          "x-telegram-init-data": tg.initData
+        }
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Не удалось начать бой");
+    }
+
+    const battle = data.already_finished
+      ? data.result
+      : data;
+
+    const me = String(tg.initDataUnsafe.user.id);
+    const winnerId = battle.winner_id == null
+      ? null
+      : String(battle.winner_id);
+
+    let title;
+
+    if (battle.result === "draw") {
+      title = "🤝 НИЧЬЯ!";
+    } else if (winnerId === me) {
+      title = "🏆 ТЫ ПОБЕДИЛ!";
+    } else {
+      title = "💀 ТЫ ПРОИГРАЛ!";
+    }
+
+    status.textContent = "БОЙ ЗАВЕРШЁН";
+    fightText.textContent = "FIGHT OVER";
+
+    document.querySelector("#battle-result-title").textContent = title;
+
+    document.querySelector("#battle-result-description").textContent =
+      `Игрок 1: ${battle.player1.final_power} силы · ` +
+      `Игрок 2: ${battle.player2.final_power} силы`;
+
+    const myPlayer =
+      String(battle.player1.telegram_id) === me
+        ? battle.player1
+        : battle.player2;
+
+    document.querySelector("#battle-result-xp").textContent =
+      `ТВОЯ НАГРАДА: +${myPlayer.xp_received} XP`;
+
+    resultPanel.style.display = "block";
+
+    button.textContent = "БОЙ ЗАВЕРШЁН";
+
+    await loadPlayer();
+
+  } catch (error) {
+    alert(error.message);
+
+    button.disabled = false;
+    button.textContent = "НАЧАТЬ БОЙ";
+    status.textContent = "⚠️ НЕ УДАЛОСЬ НАЧАТЬ БОЙ";
+    fightText.textContent = "";
+  }
+}
+
 // ЗАГРУЗКА ПРОФИЛЯ
 async function loadPlayer() {
   try {
