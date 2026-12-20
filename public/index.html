@@ -1033,6 +1033,42 @@ function openBattleScreen(match) {
 
   document.querySelector("#battle-result-panel").style.display = "none";
 
+  // Если матч уже завершён, показываем сохранённый результат
+  if (match.status === "finished" && match.battle_result) {
+    const battle = match.battle_result;
+    const me = String(tg.initDataUnsafe.user.id);
+    const winnerId = battle.winner_id == null
+      ? null
+      : String(battle.winner_id);
+
+    let title;
+
+    if (battle.result === "draw") {
+      title = "🤝 НИЧЬЯ!";
+    } else if (winnerId === me) {
+      title = "🏆 ТЫ ПОБЕДИЛ!";
+    } else {
+      title = "💀 ТЫ ПРОИГРАЛ!";
+    }
+
+    document.querySelector("#battle-result-title").textContent = title;
+
+    document.querySelector("#battle-result-description").textContent =
+      `Игрок 1: ${battle.player1.final_power} силы · ` +
+      `Игрок 2: ${battle.player2.final_power} силы`;
+
+    const myPlayer =
+      String(battle.player1.telegram_id) === me
+        ? battle.player1
+        : battle.player2;
+
+    document.querySelector("#battle-result-xp").textContent =
+      `ТВОЯ НАГРАДА: +${myPlayer.xp_received} XP`;
+
+    document.querySelector("#battle-result-panel").style.display = "block";
+    document.querySelector("#battle-fight-text").textContent = "FIGHT OVER";
+  }
+
   // Показываем кнопку только когда оба бойца выбраны
 const startButton = document.querySelector("#battle-start-button");
 
