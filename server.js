@@ -994,16 +994,25 @@ app.post("/api/matches/:matchId/select", requireTelegram, async (req, res) => {
 // BATTLE — РАСЧЁТ И ЗАВЕРШЕНИЕ БОЯ
 // ===============================
 
+
+// ===============================
+// BATTLE — РАСЧЁТ И ЗАВЕРШЕНИЕ БОЯ
+// ===============================
+
 app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
   if (!pool) {
-    return res.status(500).json({ error: "Database is not configured" });
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
   }
 
   const matchId = req.params.matchId;
   const telegramId = String(req.telegramUser.id);
 
   if (!/^[1-9]\d*$/.test(matchId)) {
-    return res.status(400).json({ error: "Неверный ID матча" });
+    return res.status(400).json({
+      error: "Неверный ID матча"
+    });
   }
 
   const client = await pool.connect();
@@ -1022,6 +1031,7 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
          m.player2_character_id,
          m.status,
          m.winner_id,
+         m.battle_result,
          c1.name AS player1_character_name,
          c1.power AS player1_power,
          c2.name AS player2_character_name,
@@ -1038,40 +1048,57 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
     if (matchResult.rows.length === 0) {
       await client.query("ROLLBACK");
       transactionStarted = false;
-      return res.status(404).json({ error: "Матч не найден или персонажи не выбраны" });
+
+      return res.status(404).json({
+        error: "Матч не найден или персонажи не выбраны"
+      });
     }
 
     const match = matchResult.rows[0];
 
+    // Если бой уже завершён — возвращаем сохранённый результат
     if (match.status === "finished") {
       await client.query("COMMIT");
       transactionStarted = false;
+
       return res.json({
         success: true,
         already_finished: true,
-        winner_id: match.winner_id
+        winner_id: match.winner_id,
+        result: match.battle_result
       });
     }
 
     if (match.status !== "active") {
       await client.query("ROLLBACK");
       transactionStarted = false;
-      return res.status(400).json({ error: "Матч ещё не готов к бою" });
+
+      return res.status(400).json({
+        error: "Матч ещё не готов к бою"
+      });
     }
 
+    // Случайные множители силы от 0.500 до 1.500
     const player1Multiplier = crypto.randomInt(500, 1501) / 1000;
     const player2Multiplier = crypto.randomInt(500, 1501) / 1000;
 
-    const player1Score = Number(match.player1_power) * player1Multiplier;
-    const player2Score = Number(match.player2_power) * player2Multiplier;
+    const player1Score =
+      Number(match.player1_power) * player1Multiplier;
+
+    const player2Score =
+      Number(match.player2_power) * player2Multiplier;
 
     let winnerId = null;
+
     let player1Reward = 20;
     let player2Reward = 20;
+
     let player1Wins = 0;
     let player2Wins = 0;
+
     let player1Losses = 0;
     let player2Losses = 0;
+
     let result = "draw";
 
     if (player1Score > player2Score) {
@@ -1090,24 +1117,41 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
       result = "player2_win";
     }
 
+    // Начисляем XP и обновляем статистику первого игрока
     const player1Update = await client.query(
       `UPDATE players
-       SET xp = xp + $1, wins = wins + $2, losses = losses + $3
+       SET xp = xp + $1,
+           wins = wins + $2,
+           losses = losses + $3
        WHERE telegram_id = $4`,
-      [player1Reward, player1Wins, player1Losses, match.player1_id]
+      [
+        player1Reward,
+        player1Wins,
+        player1Losses,
+        match.player1_id
+      ]
     );
 
+    // Начисляем XP и обновляем статистику второго игрока
     const player2Update = await client.query(
       `UPDATE players
-       SET xp = xp + $1, wins = wins + $2, losses = losses + $3
+       SET xp = xp + $1,
+           wins = wins + $2,
+           losses = losses + $3
        WHERE telegram_id = $4`,
-      [player2Reward, player2Wins, player2Losses, match.player2_id]
+      [
+        player2Reward,
+        player2Wins,
+        player2Losses,
+        match.player2_id
+      ]
     );
 
     if (player1Update.rowCount !== 1 || player2Update.rowCount !== 1) {
       throw new Error("Один из игроков не найден");
     }
 
+    // Записываем награды в историю XP
     await client.query(
       `INSERT INTO xp_transactions
        (telegram_id, amount, reason, match_id)
@@ -1115,29 +1159,23 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
        ($1, $2, $3, $4),
        ($5, $6, $7, $4)`,
       [
-        match.player1_id, player1Reward, `Награда за бой: ${result}`,
+        match.player1_id,
+        player1Reward,
+        `Награда за бой: ${result}`,
         match.id,
-        match.player2_id, player2Reward, `Награда за бой: ${result}`
+        match.player2_id,
+        player2Reward,
+        `Награда за бой: ${result}`
       ]
     );
 
-    await client.query(
-      `UPDATE matches
-       SET winner_id = $1, status = 'finished', finished_at = NOW()
-       WHERE id = $2`,
-      [winnerId, match.id]
-    );
-
-    await client.query("COMMIT");
-    transactionStarted = false;
-
-    return res.json({
-      success: true,
-      already_finished: false,
+    // Формируем полный результат боя
+    const battleResult = {
       match_id: match.id,
       status: "finished",
       result,
       winner_id: winnerId,
+
       player1: {
         telegram_id: match.player1_id,
         character: match.player1_character_name,
@@ -1146,6 +1184,7 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
         final_power: Number(player1Score.toFixed(3)),
         xp_received: player1Reward
       },
+
       player2: {
         telegram_id: match.player2_id,
         character: match.player2_character_name,
@@ -1154,6 +1193,30 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
         final_power: Number(player2Score.toFixed(3)),
         xp_received: player2Reward
       }
+    };
+
+    // Сохраняем результат в базе данных
+    await client.query(
+      `UPDATE matches
+       SET winner_id = $1,
+           status = 'finished',
+           finished_at = NOW(),
+           battle_result = $2::jsonb
+       WHERE id = $3`,
+      [
+        winnerId,
+        JSON.stringify(battleResult),
+        match.id
+      ]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.json({
+      success: true,
+      already_finished: false,
+      ...battleResult
     });
 
   } catch (error) {
@@ -1163,12 +1226,15 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
 
     console.error("Battle error:", error);
 
-    return res.status(500).json({ error: "Не удалось провести бой" });
+    return res.status(500).json({
+      error: "Не удалось провести бой"
+    });
 
   } finally {
     client.release();
   }
 });
+
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
