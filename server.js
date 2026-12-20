@@ -777,6 +777,68 @@ app.post("/api/matchmaking/leave", requireTelegram, async (req, res) => {
 });
 
 // Получить информацию о матче
+// Отмена матча одним из игроков
+app.post("/api/matches/:matchId/cancel", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const matchId = req.params.matchId;
+  const telegramId = String(req.telegramUser.id);
+
+  if (!/^[1-9]\d*$/.test(matchId)) {
+    return res.status(400).json({
+      error: "Неверный ID матча"
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      `UPDATE matches
+       SET status = 'cancelled',
+           cancelled_by = $1
+       WHERE id = $2
+         AND (player1_id = $1 OR player2_id = $1)
+         AND status = 'selecting'
+       RETURNING id`,
+      [telegramId, matchId]
+    );
+
+    if (result.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        error: "Матч нельзя отменить"
+      });
+    }
+
+    await client.query("COMMIT");
+
+    res.json({
+      success: true,
+      status: "cancelled",
+      cancelled_by: telegramId
+    });
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Match cancellation error:", error);
+
+    res.status(500).json({
+      error: "Не удалось отменить матч"
+    });
+
+  } finally {
+    client.release();
+  }
+});
 app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -795,8 +857,9 @@ app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
    m.player2_id,
    m.player1_character_id,
    m.player2_character_id,
-   m.status,
-   m.battle_result,
+  m.status,
+m.battle_result,
+m.cancelled_by,
 
    p1.username AS player1_username,
    p2.username AS player2_username,
