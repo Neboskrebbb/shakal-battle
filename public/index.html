@@ -2062,6 +2062,12 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     ВЫБРАТЬ ЭТОГО БОЙЦА
   </button>
 
+  <button id="cancel-battle-button"
+    onclick="cancelCurrentMatch()"
+    style="display:block; width:100%; margin-bottom:20px; background:#555;">
+    ОТМЕНИТЬ МАТЧ
+</button>
+
   <!-- СПИСОК ПЕРСОНАЖЕЙ -->
   <div id="battle-characters-list"
     style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
