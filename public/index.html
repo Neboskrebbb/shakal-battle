@@ -875,6 +875,7 @@ async function cancelMatchmaking() {
 
   
 // ОТКРЫТИЕ ЭКРАНА ВЫБОРА БОЙЦА
+
 async function openBattleSelection(matchId) {
   currentMatchId = matchId;
   selectedBattleCharacter = null;
@@ -882,17 +883,19 @@ async function openBattleSelection(matchId) {
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#cases-screen").style.display = "none";
-   document.querySelector("#battle-confirm-button").style.display = "none";
+  document.querySelector("#battle-confirm-button").style.display = "none";
 
-  // Проверяем, не начался ли уже бой
   await checkBattleStatus(false);
 
-  // Если матч уже активен или завершён, открываем арену
-  if (document.querySelector("#battle-screen").style.display === "block") {
+  if (
+    document.querySelector("#battle-screen").style.display === "block" ||
+    document.querySelector("#match-cancelled-screen").style.display === "block"
+  ) {
     return;
   }
 
   const list = document.querySelector("#battle-characters-list");
+
   document.querySelector("#collection").style.display = "none";
   document.querySelector("#exchange-screen").style.display = "none";
   document.querySelector("#exchange-history-screen").style.display = "none";
@@ -907,6 +910,10 @@ async function openBattleSelection(matchId) {
   document.querySelector("#battle-selected-info").style.display = "none";
 
   list.innerHTML = "ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...";
+
+  // Проверяем состояние матча каждые 2 секунды
+  clearInterval(battleStatusTimer);
+  battleStatusTimer = setInterval(checkBattleStatus, 2000);
 
   try {
     const response = await fetch("/api/characters", {
@@ -944,6 +951,7 @@ async function openBattleSelection(matchId) {
     list.textContent = error.message;
   }
 }
+
 
 // ВЫБОР ПЕРСОНАЖА ДЛЯ БОЯ
 function selectBattleCharacter(inventoryId) {
@@ -1026,6 +1034,7 @@ battleStatusTimer = setInterval(checkBattleStatus, 2000);
 
   // ПРОВЕРКА ВЫБОРА СОПЕРНИКА
 
+
 async function checkBattleStatus(updateWaitingStatus = true) {
   if (!currentMatchId) return;
 
@@ -1040,6 +1049,33 @@ async function checkBattleStatus(updateWaitingStatus = true) {
 
     if (!response.ok) {
       throw new Error(result.error || "Ошибка проверки матча");
+    }
+
+    // МАТЧ ОТМЕНЁН
+    if (result.status === "cancelled") {
+      clearInterval(battleStatusTimer);
+      battleStatusTimer = null;
+
+      const me = String(tg.initDataUnsafe.user.id);
+      const cancelledBy = String(result.cancelled_by);
+
+      if (cancelledBy === me) {
+        returnToMainMenu();
+      } else {
+        clearInterval(matchmakingTimer);
+        matchmakingTimer = null;
+
+        currentMatchId = null;
+        selectedBattleCharacter = null;
+        matchmakingActive = false;
+
+        document.querySelector("#battle-selection-screen").style.display = "none";
+        document.querySelector("#battle-screen").style.display = "none";
+        document.querySelector("main").style.display = "none";
+        document.querySelector("#match-cancelled-screen").style.display = "block";
+      }
+
+      return;
     }
 
     const status = document.querySelector("#battle-selection-status");
@@ -1062,8 +1098,10 @@ async function checkBattleStatus(updateWaitingStatus = true) {
       return;
     }
 
-    status.textContent =
-      "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+    if (updateWaitingStatus) {
+      status.textContent =
+        "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+    }
 
   } catch (error) {
     console.error("Ошибка проверки матча:", error);
@@ -1072,6 +1110,48 @@ async function checkBattleStatus(updateWaitingStatus = true) {
 
 
 // ОТКРЫТИЕ ЭКРАНА БОЯ
+  
+// ОТМЕНА МАТЧА
+async function cancelCurrentMatch() {
+  if (!currentMatchId) {
+    alert("Матч не найден");
+    return;
+  }
+
+  const button = document.querySelector("#cancel-battle-button");
+
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ОТМЕНЯЕМ...";
+
+  try {
+    const response = await fetch(
+      `/api/matches/${currentMatchId}/cancel`,
+      {
+        method: "POST",
+        headers: {
+          "x-telegram-init-data": tg.initData
+        }
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось отменить матч");
+    }
+
+    await checkBattleStatus();
+
+  } catch (error) {
+    alert(error.message);
+
+    button.disabled = false;
+    button.textContent = "ОТМЕНИТЬ МАТЧ";
+  }
+}
+
 function openBattleScreen(match) {
   // Скрываем остальные экраны
   document.querySelector("main").style.display = "none";
@@ -1284,6 +1364,37 @@ async function loadPlayer() {
   }
 }
 
+  // ВОЗВРАТ В ГЛАВНОЕ МЕНЮ
+function returnToMainMenu() {
+  clearInterval(battleStatusTimer);
+  clearInterval(matchmakingTimer);
+
+  battleStatusTimer = null;
+  matchmakingTimer = null;
+
+  currentMatchId = null;
+  selectedBattleCharacter = null;
+  matchmakingActive = false;
+
+  document.querySelector("#battle-selection-screen").style.display = "none";
+  document.querySelector("#battle-screen").style.display = "none";
+  document.querySelector("#match-cancelled-screen").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("#exchange-screen").style.display = "none";
+  document.querySelector("#exchange-history-screen").style.display = "none";
+
+  document.querySelector("main").style.display = "block";
+
+  const findButton = document.querySelector(".battle");
+  findButton.disabled = false;
+  findButton.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+
+  document.querySelector("#cancel-matchmaking-button").style.display = "none";
+
+  loadPlayer();
+  checkAdmin();
+}
 
 async function openCase(caseType, button) {
   if (button.disabled) return;
@@ -2073,6 +2184,24 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
     ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...
   </div>
+
+</section>
+  <!-- УВЕДОМЛЕНИЕ ОБ ОТМЕНЕ МАТЧА -->
+<section id="match-cancelled-screen"
+  style="display:none; padding:25px 18px; text-align:center;">
+
+  <img
+    src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797779155/%D1%87%D0%BE%D1%80%D1%822.png"
+    style="width:120px; height:120px; object-fit:cover; border-radius:12px; display:block; margin:25px auto;">
+
+  <h2 style="color:#e33b2e;">
+    СОПЕРНИК ОТМЕНИЛ МАТЧ
+  </h2>
+
+  <button onclick="returnToMainMenu()"
+    style="width:100%; margin-top:20px;">
+    В МЕНЮ
+  </button>
 
 </section>
   <!-- ЭКРАН БОЯ -->
