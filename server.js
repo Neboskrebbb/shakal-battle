@@ -831,6 +831,142 @@ app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
   }
 });
 
+// Выбор персонажа для матча
+app.post("/api/matches/:matchId/select", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const matchId = req.params.matchId;
+  const telegramId = String(req.telegramUser.id);
+  const inventoryId = String(req.body.inventory_id || "");
+
+  if (!/^[1-9]\d*$/.test(matchId) || !/^[1-9]\d*$/.test(inventoryId)) {
+    return res.status(400).json({
+      error: "Неверный ID матча или персонажа"
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const matchResult = await client.query(
+      `SELECT *
+       FROM matches
+       WHERE id = $1
+         AND (player1_id = $2 OR player2_id = $2)
+       FOR UPDATE`,
+      [matchId, telegramId]
+    );
+
+    if (matchResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        error: "Матч не найден"
+      });
+    }
+
+    const match = matchResult.rows[0];
+
+    if (match.status !== "selecting") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        error: "Выбор персонажа уже закрыт"
+      });
+    }
+
+    const cardResult = await client.query(
+      `SELECT character_id
+       FROM player_inventory
+       WHERE id = $1
+         AND telegram_id = $2
+       FOR UPDATE`,
+      [inventoryId, telegramId]
+    );
+
+    if (cardResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        error: "Персонаж не найден в вашей коллекции"
+      });
+    }
+
+    const characterId = cardResult.rows[0].character_id;
+
+    await client.query(
+      `INSERT INTO match_selections
+       (match_id, telegram_id, character_id)
+       VALUES ($1, $2, $3)`,
+      [matchId, telegramId, characterId]
+    );
+
+    if (String(match.player1_id) === telegramId) {
+      await client.query(
+        `UPDATE matches
+         SET player1_character_id = $1
+         WHERE id = $2`,
+        [characterId, matchId]
+      );
+    } else {
+      await client.query(
+        `UPDATE matches
+         SET player2_character_id = $1
+         WHERE id = $2`,
+        [characterId, matchId]
+      );
+    }
+
+    const selections = await client.query(
+      `SELECT COUNT(*) AS total
+       FROM match_selections
+       WHERE match_id = $1`,
+      [matchId]
+    );
+
+    const bothSelected = Number(selections.rows[0].total) === 2;
+
+    if (bothSelected) {
+      await client.query(
+        `UPDATE matches
+         SET status = 'active'
+         WHERE id = $1`,
+        [matchId]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    res.json({
+      success: true,
+      character_id: characterId,
+      both_selected: bothSelected,
+      status: bothSelected ? "active" : "selecting"
+    });
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Character selection error:", error.message);
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        error: "Вы уже выбрали персонажа"
+      });
+    }
+
+    res.status(500).json({
+      error: "Не удалось выбрать персонажа"
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
