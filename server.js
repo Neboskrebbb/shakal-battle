@@ -796,6 +796,7 @@ app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
    m.player1_character_id,
    m.player2_character_id,
    m.status,
+   m.battle_result,
 
    p1.username AS player1_username,
    p2.username AS player2_username,
