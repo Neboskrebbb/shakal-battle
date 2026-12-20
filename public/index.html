@@ -1037,6 +1037,7 @@ battleStatusTimer = setInterval(checkBattleStatus, 2000);
   // ПРОВЕРКА ВЫБОРА СОПЕРНИКА
 
 
+
 async function checkBattleStatus(updateWaitingStatus = true) {
   if (!currentMatchId) return;
 
@@ -1052,6 +1053,8 @@ async function checkBattleStatus(updateWaitingStatus = true) {
     if (!response.ok) {
       throw new Error(result.error || "Ошибка проверки матча");
     }
+
+    const me = String(tg.initDataUnsafe.user.id);
 
     // МАТЧ ОТМЕНЁН
     if (result.status === "cancelled") {
@@ -1074,50 +1077,51 @@ async function checkBattleStatus(updateWaitingStatus = true) {
         document.querySelector("#battle-screen").style.display = "none";
         document.querySelector("main").style.display = "none";
         document.querySelector("#match-cancelled-screen").style.display = "block";
-        const cancelSound = new Audio(
-  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797783706/%D0%B4%D0%B5%D0%B4.mp3"
-);
 
-cancelSound.volume = 0.8;
-cancelSound.play().catch(error => {
-  console.log("Не удалось воспроизвести звук:", error);
-});
-     
-  
+        const cancelSound = new Audio(
+          "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797783706/%D0%B4%D0%B5%D0%B4.mp3"
+        );
+
+        cancelSound.volume = 0.8;
+        cancelSound.play().catch(error => {
+          console.log("Не удалось воспроизвести звук:", error);
+        });
+      }
+
       return;
     }
 
     const status = document.querySelector("#battle-selection-status");
-// ОТОБРАЖЕНИЕ ПРОФИЛЯ СОПЕРНИКА
-const me = String(tg.initDataUnsafe.user.id);
 
-const opponentIsPlayer1 = String(result.player1_id) !== me;
+    // ОТОБРАЖЕНИЕ ПРОФИЛЯ СОПЕРНИКА
+    const opponentIsPlayer1 = String(result.player1_id) !== me;
 
-const opponent = opponentIsPlayer1
-  ? {
-      name: result.player1_first_name,
-      username: result.player1_username,
-      photo: result.player1_photo_url
-    }
-  : {
-      name: result.player2_first_name,
-      username: result.player2_username,
-      photo: result.player2_photo_url
-    };
+    const opponent = opponentIsPlayer1
+      ? {
+          name: result.player1_first_name,
+          username: result.player1_username,
+          photo: result.player1_photo_url
+        }
+      : {
+          name: result.player2_first_name,
+          username: result.player2_username,
+          photo: result.player2_photo_url
+        };
 
-const opponentInfo = document.querySelector("#battle-opponent-info");
-const opponentAvatar = document.querySelector("#battle-opponent-avatar");
+    const opponentInfo = document.querySelector("#battle-opponent-info");
+    const opponentAvatar = document.querySelector("#battle-opponent-avatar");
 
-document.querySelector("#battle-opponent-name").textContent =
-  opponent.name || "ИГРОК";
+    document.querySelector("#battle-opponent-name").textContent =
+      opponent.name || "ИГРОК";
 
-document.querySelector("#battle-opponent-username").textContent =
-  opponent.username ? "@" + opponent.username : "БЕЗ НИКНЕЙМА";
+    document.querySelector("#battle-opponent-username").textContent =
+      opponent.username ? "@" + opponent.username : "БЕЗ НИКНЕЙМА";
 
-opponentAvatar.src = opponent.photo || "";
-opponentAvatar.style.display = opponent.photo ? "block" : "none";
+    opponentAvatar.src = opponent.photo || "";
+    opponentAvatar.style.display = opponent.photo ? "block" : "none";
 
-opponentInfo.style.display = "block";
+    opponentInfo.style.display = "block";
+
     if (result.status === "active") {
       clearInterval(battleStatusTimer);
       battleStatusTimer = null;
@@ -1145,6 +1149,7 @@ opponentInfo.style.display = "block";
     console.error("Ошибка проверки матча:", error);
   }
 }
+
 
 
 // ОТКРЫТИЕ ЭКРАНА БОЯ
