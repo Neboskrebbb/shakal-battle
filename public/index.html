@@ -800,6 +800,17 @@ async function openBattleSelection(matchId) {
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#cases-screen").style.display = "none";
+   document.querySelector("#battle-confirm-button").style.display = "none";
+
+  // Проверяем, не начался ли уже бой
+  await checkBattleStatus(false);
+
+  // Если матч уже активен или завершён, открываем арену
+  if (document.querySelector("#battle-screen").style.display === "block") {
+    return;
+  }
+
+  const list = document.querySelector("#battle-characters-list");
   document.querySelector("#collection").style.display = "none";
   document.querySelector("#exchange-screen").style.display = "none";
   document.querySelector("#exchange-history-screen").style.display = "none";
@@ -812,9 +823,7 @@ async function openBattleSelection(matchId) {
     "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
 
   document.querySelector("#battle-selected-info").style.display = "none";
-  document.querySelector("#battle-confirm-button").style.display = "none";
 
-  const list = document.querySelector("#battle-characters-list");
   list.innerHTML = "ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...";
 
   try {
@@ -934,7 +943,8 @@ battleStatusTimer = setInterval(checkBattleStatus, 2000);
 }
 
   // ПРОВЕРКА ВЫБОРА СОПЕРНИКА
-async function checkBattleStatus() {
+
+async function checkBattleStatus(updateWaitingStatus = true) {
   if (!currentMatchId) return;
 
   try {
@@ -955,7 +965,18 @@ async function checkBattleStatus() {
     if (result.status === "active") {
       clearInterval(battleStatusTimer);
       battleStatusTimer = null;
-      status.textContent = "⚔️ ОБА БОЙЦА ВЫБРАНЫ! ГОТОВИМСЯ К БОЮ...";
+
+      status.textContent = "⚔️ ОБА БОЙЦА ВЫБРАНЫ!";
+
+      openBattleScreen(result);
+      return;
+    }
+
+    if (result.status === "finished") {
+      clearInterval(battleStatusTimer);
+      battleStatusTimer = null;
+
+      openBattleScreen(result);
       return;
     }
 
@@ -965,6 +986,55 @@ async function checkBattleStatus() {
   } catch (error) {
     console.error("Ошибка проверки матча:", error);
   }
+}
+
+
+// ОТКРЫТИЕ ЭКРАНА БОЯ
+function openBattleScreen(match) {
+  // Скрываем остальные экраны
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#admin-panel").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("#exchange-screen").style.display = "none";
+  document.querySelector("#exchange-history-screen").style.display = "none";
+  document.querySelector("#battle-selection-screen").style.display = "none";
+
+  // Показываем арену
+  document.querySelector("#battle-screen").style.display = "block";
+
+  // Информация о первом бойце
+  document.querySelector("#battle-player1-name").textContent =
+    match.player1_character_name || "ИГРОК 1";
+
+  document.querySelector("#battle-player1-image").src =
+    match.player1_character_image || "";
+
+  document.querySelector("#battle-player1-power").textContent =
+    "СИЛА: " + (match.player1_character_power ?? "—");
+
+  // Информация о втором бойце
+  document.querySelector("#battle-player2-name").textContent =
+    match.player2_character_name || "ИГРОК 2";
+
+  document.querySelector("#battle-player2-image").src =
+    match.player2_character_image || "";
+
+  document.querySelector("#battle-player2-power").textContent =
+    "СИЛА: " + (match.player2_character_power ?? "—");
+
+  // Подготовка арены
+  document.querySelector("#battle-arena-status").textContent =
+    match.status === "finished"
+      ? "БОЙ УЖЕ ЗАВЕРШЁН"
+      : "⚔️ БОЙЦЫ ГОТОВЫ!";
+
+  document.querySelector("#battle-fight-text").textContent = "";
+
+  document.querySelector("#battle-result-panel").style.display = "none";
+
+   // Пока не показываем кнопку запуска боя
+  document.querySelector("#battle-start-button").style.display = "none";
 }
 
 // ЗАГРУЗКА ПРОФИЛЯ
@@ -1744,7 +1814,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <button onclick="closeExchangeHistory()">НАЗАД</button>
 </section>
 
-  <!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
+ 
 <!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
 <section id="battle-selection-screen"
   style="display:none; padding:18px; min-height:70vh;">
@@ -1779,6 +1849,72 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
     ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...
   </div>
+
+</section>
+  <!-- ЭКРАН БОЯ -->
+<section id="battle-screen"
+  style="display:none; padding:18px; min-height:80vh; background:#111; color:white;">
+
+  <h2 style="text-align:center; color:#e33b2e; letter-spacing:3px;">
+    SHAKAL BATTLE
+  </h2>
+
+  <p id="battle-arena-status"
+    style="text-align:center; color:#ffb52e; font-weight:bold;">
+    ПОДГОТОВКА К БОЮ
+  </p>
+
+  <div style="display:flex; justify-content:space-between; gap:12px; margin-top:30px;">
+
+    <div id="battle-player1"
+      style="flex:1; text-align:center; background:#222; padding:12px; border:1px solid #e33b2e;">
+      <div style="color:#e33b2e; font-weight:bold;">ИГРОК 1</div>
+      <img id="battle-player1-image"
+        style="width:100%; max-width:130px; height:180px; object-fit:contain;">
+      <div id="battle-player1-name">ОЖИДАНИЕ</div>
+      <div style="background:#555; height:12px; margin-top:12px;">
+        <div id="battle-player1-health"
+          style="width:100%; height:12px; background:#e33b2e;"></div>
+      </div>
+      <div id="battle-player1-power">СИЛА: —</div>
+    </div>
+
+    <div id="battle-player2"
+      style="flex:1; text-align:center; background:#222; padding:12px; border:1px solid #e33b2e;">
+      <div style="color:#e33b2e; font-weight:bold;">ИГРОК 2</div>
+      <img id="battle-player2-image"
+        style="width:100%; max-width:130px; height:180px; object-fit:contain;">
+      <div id="battle-player2-name">ОЖИДАНИЕ</div>
+      <div style="background:#555; height:12px; margin-top:12px;">
+        <div id="battle-player2-health"
+          style="width:100%; height:12px; background:#e33b2e;"></div>
+      </div>
+      <div id="battle-player2-power">СИЛА: —</div>
+    </div>
+
+  </div>
+
+  <h1 id="battle-fight-text"
+    style="text-align:center; color:#ffb52e; font-size:42px; margin-top:35px;">
+  </h1>
+
+  <div id="battle-result-panel"
+    style="display:none; text-align:center; margin-top:25px; padding:20px; background:#222; border:1px solid #ffb52e;">
+    <h2 id="battle-result-title" style="color:#ffb52e;"></h2>
+    <p id="battle-result-description"></p>
+    <p id="battle-result-xp" style="color:#ffb52e; font-weight:bold;"></p>
+  </div>
+
+  <button id="battle-start-button"
+    onclick="startBattle()"
+    style="display:none; width:100%; margin-top:25px;">
+    НАЧАТЬ БОЙ
+  </button>
+
+  <button onclick="location.reload()"
+    style="width:100%; margin-top:12px;">
+    ВЕРНУТЬСЯ
+  </button>
 
 </section>
 
