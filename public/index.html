@@ -1073,6 +1073,14 @@ async function checkBattleStatus(updateWaitingStatus = true) {
         document.querySelector("#battle-screen").style.display = "none";
         document.querySelector("main").style.display = "none";
         document.querySelector("#match-cancelled-screen").style.display = "block";
+        const cancelSound = new Audio(
+  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797783706/%D0%B4%D0%B5%D0%B4.mp3"
+);
+
+cancelSound.volume = 0.8;
+cancelSound.play().catch(error => {
+  console.log("Не удалось воспроизвести звук:", error);
+});
       }
 
       return;
