@@ -1058,7 +1058,6 @@ async function checkBattleStatus(updateWaitingStatus = true) {
       clearInterval(battleStatusTimer);
       battleStatusTimer = null;
 
-      const me = String(tg.initDataUnsafe.user.id);
       const cancelledBy = String(result.cancelled_by);
 
       if (cancelledBy === me) {
