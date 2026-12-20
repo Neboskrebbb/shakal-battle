@@ -707,6 +707,7 @@ tg.expand();
 
 
 let matchmakingTimer = null;
+  let battleStatusTimer = null;
   let currentMatchId = null;
 let battleCharacters = [];
 let selectedBattleCharacter = null;
@@ -917,14 +918,52 @@ async function confirmBattleCharacter() {
     }
 
     button.style.display = "none";
-    status.textContent =
-      "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+status.textContent =
+  "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+
+clearInterval(battleStatusTimer);
+checkBattleStatus();
+battleStatusTimer = setInterval(checkBattleStatus, 2000);
 
   } catch (error) {
     alert(error.message);
     button.disabled = false;
     button.textContent = "ВЫБРАТЬ ЭТОГО БОЙЦА";
     status.textContent = "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
+  }
+}
+
+  // ПРОВЕРКА ВЫБОРА СОПЕРНИКА
+async function checkBattleStatus() {
+  if (!currentMatchId) return;
+
+  try {
+    const response = await fetch(`/api/matches/${currentMatchId}`, {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Ошибка проверки матча");
+    }
+
+    const status = document.querySelector("#battle-selection-status");
+
+    if (result.status === "active") {
+      clearInterval(battleStatusTimer);
+      battleStatusTimer = null;
+      status.textContent = "⚔️ ОБА БОЙЦА ВЫБРАНЫ! ГОТОВИМСЯ К БОЮ...";
+      return;
+    }
+
+    status.textContent =
+      "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+
+  } catch (error) {
+    console.error("Ошибка проверки матча:", error);
   }
 }
 
