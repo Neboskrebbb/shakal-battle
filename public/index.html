@@ -1120,6 +1120,7 @@ cancelSound.play().catch(error => {
 // ОТКРЫТИЕ ЭКРАНА БОЯ
   
 // ОТМЕНА МАТЧА
+
 async function cancelCurrentMatch() {
   if (!currentMatchId) {
     alert("Матч не найден");
@@ -1130,17 +1131,25 @@ async function cancelCurrentMatch() {
 
   if (button.disabled) return;
 
+  const matchId = currentMatchId;
+  const controller = new AbortController();
+
+  let timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 12000);
+
   button.disabled = true;
   button.textContent = "ОТМЕНЯЕМ...";
 
   try {
     const response = await fetch(
-      `/api/matches/${currentMatchId}/cancel`,
+      `/api/matches/${matchId}/cancel`,
       {
         method: "POST",
         headers: {
           "x-telegram-init-data": tg.initData
-        }
+        },
+        signal: controller.signal
       }
     );
 
@@ -1153,12 +1162,22 @@ async function cancelCurrentMatch() {
     await checkBattleStatus();
 
   } catch (error) {
-    alert(error.message);
+    if (error.name === "AbortError") {
+      alert("Сервер долго не отвечает. Проверь состояние матча.");
+    } else {
+      alert(error.message);
+    }
+
+  } finally {
+    clearTimeout(timeoutId);
 
     button.disabled = false;
     button.textContent = "ОТМЕНИТЬ МАТЧ";
   }
 }
+
+
+
 
 function openBattleScreen(match) {
   // Скрываем остальные экраны
