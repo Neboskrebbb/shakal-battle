@@ -579,6 +579,201 @@ app.get("/api/exchange/history", requireTelegram, async (req, res) => {
   }
 });
 
+
+
+// ===============================
+// MATCHMAKING — ПОИСК СОПЕРНИКА
+// ===============================
+
+// Подключение к поиску
+app.post("/api/matchmaking/join", requireTelegram, async (req, res) => {
+  const client = await pool.connect();
+
+  try {
+    const telegramId = BigInt(req.telegramUser.id).toString();
+    const username = req.telegramUser.username || null;
+    const firstName = req.telegramUser.first_name || null;
+
+    await client.query(
+      `INSERT INTO players (telegram_id, username, first_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (telegram_id) DO NOTHING`,
+      [telegramId, username, firstName]
+    );
+
+    await client.query("BEGIN");
+
+    // Защита от одновременного создания нескольких пар
+    await client.query(
+      "SELECT pg_advisory_xact_lock(20261220, 1)"
+    );
+
+    // Проверяем, нет ли уже активного матча
+    const activeMatch = await client.query(
+      `SELECT id
+       FROM matches
+       WHERE (player1_id = $1 OR player2_id = $1)
+         AND status IN ('selecting', 'active')
+       LIMIT 1`,
+      [telegramId]
+    );
+
+    if (activeMatch.rows.length > 0) {
+      await client.query("COMMIT");
+
+      return res.json({
+        status: "matched",
+        match_id: activeMatch.rows[0].id
+      });
+    }
+
+    // Ищем самого старого ожидающего игрока
+    const opponent = await client.query(
+      `SELECT telegram_id
+       FROM matchmaking_queue
+       WHERE telegram_id <> $1
+       ORDER BY created_at ASC
+       FOR UPDATE SKIP LOCKED
+       LIMIT 1`,
+      [telegramId]
+    );
+
+    if (opponent.rows.length > 0) {
+      const opponentId = opponent.rows[0].telegram_id;
+
+      // Удаляем обе заявки
+      await client.query(
+        `DELETE FROM matchmaking_queue
+         WHERE telegram_id = $1 OR telegram_id = $2`,
+        [telegramId, opponentId]
+      );
+
+      // Создаём матч
+      const match = await client.query(
+        `INSERT INTO matches (player1_id, player2_id, status)
+         VALUES ($1, $2, 'selecting')
+         RETURNING id`,
+        [opponentId, telegramId]
+      );
+
+      await client.query("COMMIT");
+
+      return res.json({
+        status: "matched",
+        match_id: match.rows[0].id
+      });
+    }
+
+    // Если соперника нет — ставим игрока в очередь
+    await client.query(
+      `INSERT INTO matchmaking_queue (telegram_id)
+       VALUES ($1)
+       ON CONFLICT (telegram_id) DO NOTHING`,
+      [telegramId]
+    );
+
+    await client.query("COMMIT");
+
+    return res.json({
+      status: "waiting"
+    });
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Matchmaking join error:", error);
+    return res.status(500).json({
+      error: "Ошибка поиска соперника"
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
+
+// Проверка статуса поиска
+app.get("/api/matchmaking/status", requireTelegram, async (req, res) => {
+  try {
+    const telegramId = BigInt(req.telegramUser.id).toString();
+
+    const match = await pool.query(
+      `SELECT id
+       FROM matches
+       WHERE (player1_id = $1 OR player2_id = $1)
+         AND status IN ('selecting', 'active')
+       LIMIT 1`,
+      [telegramId]
+    );
+
+    if (match.rows.length > 0) {
+      return res.json({
+        status: "matched",
+        match_id: match.rows[0].id
+      });
+    }
+
+    const queue = await pool.query(
+      `SELECT telegram_id
+       FROM matchmaking_queue
+       WHERE telegram_id = $1`,
+      [telegramId]
+    );
+
+    if (queue.rows.length > 0) {
+      return res.json({
+        status: "searching"
+      });
+    }
+
+    return res.json({
+      status: "idle"
+    });
+
+  } catch (error) {
+    console.error("Matchmaking status error:", error);
+    return res.status(500).json({
+      error: "Ошибка проверки поиска"
+    });
+  }
+});
+
+
+// Отмена поиска
+app.post("/api/matchmaking/leave", requireTelegram, async (req, res) => {
+  const client = await pool.connect();
+
+  try {
+    const telegramId = BigInt(req.telegramUser.id).toString();
+
+    await client.query("BEGIN");
+
+    await client.query(
+      "SELECT pg_advisory_xact_lock(20261220, 1)"
+    );
+
+    await client.query(
+      `DELETE FROM matchmaking_queue
+       WHERE telegram_id = $1`,
+      [telegramId]
+    );
+
+    await client.query("COMMIT");
+
+    return res.json({
+      status: "idle"
+    });
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Matchmaking leave error:", error);
+    return res.status(500).json({
+      error: "Ошибка отмены поиска"
+    });
+
+  } finally {
+    client.release();
+  }
+});
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 });
