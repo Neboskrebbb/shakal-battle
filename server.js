@@ -260,7 +260,8 @@ app.get("/api/characters", requireTelegram, async (req, res) => {
 
   try {
     const result = await pool.query(
-      `SELECT
+  `SELECT
+         pi.id AS inventory_id,
          c.id,
          c.name,
          c.description,
