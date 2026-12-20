@@ -132,18 +132,20 @@ app.get("/api/me", requireTelegram, async (req, res) => {
     const user = req.telegramUser;
 
     const result = await pool.query(
-      `INSERT INTO players (telegram_id, username, first_name)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (telegram_id)
-       DO UPDATE SET
-         username = EXCLUDED.username,
-         first_name = EXCLUDED.first_name
-       RETURNING xp, wins, losses`,
-      [
-        user.id,
-        user.username || null,
-        user.first_name || null
-      ]
+     `INSERT INTO players (telegram_id, username, first_name, photo_url)
+ VALUES ($1, $2, $3, $4)
+ ON CONFLICT (telegram_id)
+ DO UPDATE SET
+   username = EXCLUDED.username,
+   first_name = EXCLUDED.first_name,
+   photo_url = EXCLUDED.photo_url
+ RETURNING xp, wins, losses`,
+    [
+  user.id,
+  user.username || null,
+  user.first_name || null,
+  user.photo_url || null
+]
     );
 
     const stats = result.rows[0];
@@ -479,18 +481,17 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
   try {
     await client.query("BEGIN");
 
-    // Проверяем, что игрок существует
-    await client.query(
-      `INSERT INTO players (telegram_id, username, first_name)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (telegram_id) DO NOTHING`,
-      [
-        req.telegramUser.id,
-        req.telegramUser.username || null,
-        req.telegramUser.first_name || null
-      ]
-    );
-
+   // Проверяем, что игрок существует
+await client.query(
+  `INSERT INTO players (telegram_id, username, first_name)
+   VALUES ($1, $2, $3)
+   ON CONFLICT (telegram_id) DO NOTHING`,
+  [
+    req.telegramUser.id,
+    req.telegramUser.username || null,
+    req.telegramUser.first_name || null
+  ]
+);
     // Выбираем случайного COMMON-персонажа
     const characterResult = await client.query(
       `SELECT id, name, description, quote, rarity, image_url, power
@@ -596,11 +597,20 @@ app.post("/api/matchmaking/join", requireTelegram, async (req, res) => {
     const firstName = req.telegramUser.first_name || null;
 
     await client.query(
-      `INSERT INTO players (telegram_id, username, first_name)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (telegram_id) DO NOTHING`,
-      [telegramId, username, firstName]
-    );
+  `INSERT INTO players (telegram_id, username, first_name, photo_url)
+   VALUES ($1, $2, $3, $4)
+   ON CONFLICT (telegram_id)
+   DO UPDATE SET
+     username = EXCLUDED.username,
+     first_name = EXCLUDED.first_name,
+     photo_url = EXCLUDED.photo_url`,
+  [
+    telegramId,
+    username,
+    firstName,
+    req.telegramUser.photo_url || null
+  ]
+);
 
     await client.query("BEGIN");
 
@@ -861,8 +871,14 @@ app.get("/api/matches/:matchId", requireTelegram, async (req, res) => {
 m.battle_result,
 m.cancelled_by,
 
-   p1.username AS player1_username,
-   p2.username AS player2_username,
+  p1.username AS player1_username,
+p2.username AS player2_username,
+
+p1.first_name AS player1_first_name,
+p2.first_name AS player2_first_name,
+
+p1.photo_url AS player1_photo_url,
+p2.photo_url AS player2_photo_url,
 
    ms1.character_id AS player1_selection,
    ms2.character_id AS player2_selection,
