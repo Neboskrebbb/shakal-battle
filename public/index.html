@@ -2350,4 +2350,63 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
 </section>
 
+<!-- ФОНОВАЯ МУЗЫКА SHAKAL BATTLE -->
+<audio id="background-music" loop preload="none">
+  <source src="https://res.cloudinary.com/ixnxtdpe/video/upload/v1797786133/%D1%81%D0%B0%D1%83%D0%BD%D0%B4%D1%82%D0%B5%D0%BCa.m4a" type="audio/mp4">
+</audio>
+
+<div id="music-controls"
+  style="position:fixed; bottom:15px; right:15px; z-index:2000;
+  display:flex; align-items:center; gap:9px;
+  padding:10px 12px; background:rgba(10,10,10,0.95);
+  border:1px solid #d52c22; border-radius:8px;">
+
+  <button id="music-toggle"
+    style="padding:9px 12px; font-size:11px;">
+    ♫ ВКЛЮЧИТЬ
+  </button>
+
+  <input id="music-volume"
+    type="range" min="0" max="100" value="40"
+    style="width:75px; accent-color:#e33b2e;">
+</div>
+
+<script>
+(function () {
+  const music = document.querySelector("#background-music");
+  const toggle = document.querySelector("#music-toggle");
+  const volume = document.querySelector("#music-volume");
+
+  music.volume = 0.4;
+
+  async function playMusic() {
+    try {
+      await music.play();
+      toggle.textContent = "♫ ВЫКЛЮЧИТЬ";
+    } catch (error) {
+      console.log("Музыка ожидает разрешения браузера:", error);
+    }
+  }
+
+  function pauseMusic() {
+    music.pause();
+    toggle.textContent = "♫ ВКЛЮЧИТЬ";
+  }
+
+  document.addEventListener("pointerdown", playMusic, { once: true });
+
+  toggle.addEventListener("click", async function () {
+    if (music.paused) {
+      await playMusic();
+    } else {
+      pauseMusic();
+    }
+  });
+
+  volume.addEventListener("input", function () {
+    music.volume = Number(volume.value) / 100;
+  });
+})();
+</script>
+
  
