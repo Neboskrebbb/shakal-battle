@@ -707,6 +707,9 @@ tg.expand();
 
 
 let matchmakingTimer = null;
+  let currentMatchId = null;
+let battleCharacters = [];
+let selectedBattleCharacter = null;
 let matchmakingActive = false;
 
 // Начать поиск соперника
@@ -734,13 +737,13 @@ async function startMatchmaking() {
     }
 
     if (result.status === "matched") {
-      button.textContent = "СОПЕРНИК НАЙДЕН!";
-      alert("Соперник найден! Матч №" + result.match_id);
-      matchmakingActive = false;
-      button.disabled = false;
-      button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
-      return;
-    }
+  matchmakingActive = false;
+  button.disabled = false;
+  button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
+
+  openBattleSelection(result.match_id);
+  return;
+}
 
     button.textContent = "🔍 ПОИСК СОПЕРНИКА...";
 
@@ -779,7 +782,7 @@ async function checkMatchmakingStatus() {
       button.disabled = false;
       button.textContent = "⚔️ НАЙТИ СОПЕРНИКА";
 
-      alert("СОПЕРНИК НАЙДЕН! Матч №" + result.match_id);
+            openBattleSelection(result.match_id);
     }
 
   } catch (error) {
@@ -788,6 +791,144 @@ async function checkMatchmakingStatus() {
 }
 
   
+// ОТКРЫТИЕ ЭКРАНА ВЫБОРА БОЙЦА
+async function openBattleSelection(matchId) {
+  currentMatchId = matchId;
+  selectedBattleCharacter = null;
+
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#admin-panel").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("#exchange-screen").style.display = "none";
+  document.querySelector("#exchange-history-screen").style.display = "none";
+  document.querySelector("#battle-selection-screen").style.display = "block";
+
+  document.querySelector("#battle-match-info").textContent =
+    "МАТЧ №" + matchId;
+
+  document.querySelector("#battle-selection-status").textContent =
+    "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
+
+  document.querySelector("#battle-selected-info").style.display = "none";
+  document.querySelector("#battle-confirm-button").style.display = "none";
+
+  const list = document.querySelector("#battle-characters-list");
+  list.innerHTML = "ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...";
+
+  try {
+    const response = await fetch("/api/characters", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить коллекцию");
+    }
+
+    battleCharacters = await response.json();
+
+    if (battleCharacters.length === 0) {
+      list.innerHTML = "У ТЕБЯ НЕТ ПЕРСОНАЖЕЙ. СНАЧАЛА ОТКРОЙ КЕЙС.";
+      return;
+    }
+
+    list.innerHTML = battleCharacters.map(character => `
+      <div class="case" style="display:block; text-align:center;">
+        <img src="${character.image_url || ""}"
+          style="width:100%; aspect-ratio:2/3; object-fit:contain;">
+        <strong>${character.name}</strong>
+        <small>Сила: ${character.power}</small>
+        <small>Редкость: ${character.rarity}</small>
+        <button onclick="selectBattleCharacter(${character.inventory_id})"
+          style="width:100%; margin-top:10px;">
+          ВЫБРАТЬ
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+// ВЫБОР ПЕРСОНАЖА ДЛЯ БОЯ
+function selectBattleCharacter(inventoryId) {
+  selectedBattleCharacter = battleCharacters.find(
+    character => Number(character.inventory_id) === Number(inventoryId)
+  );
+
+  if (!selectedBattleCharacter) {
+    alert("Персонаж не найден");
+    return;
+  }
+
+  const info = document.querySelector("#battle-selected-info");
+
+  info.innerHTML = `
+    <img src="${selectedBattleCharacter.image_url || ""}"
+      style="width:150px; max-width:100%; display:block; margin:0 auto 10px;">
+    <h3>${selectedBattleCharacter.name}</h3>
+    <p>Сила: ${selectedBattleCharacter.power}</p>
+    <p>Редкость: ${selectedBattleCharacter.rarity}</p>
+  `;
+
+  info.style.display = "block";
+
+  document.querySelector("#battle-confirm-button").style.display = "block";
+}
+
+  
+
+// ПОДТВЕРЖДЕНИЕ ВЫБОРА БОЙЦА
+async function confirmBattleCharacter() {
+  if (!selectedBattleCharacter || !currentMatchId) {
+    alert("Сначала выбери персонажа");
+    return;
+  }
+
+  const button = document.querySelector("#battle-confirm-button");
+  const status = document.querySelector("#battle-selection-status");
+
+  button.disabled = true;
+  button.textContent = "ОТПРАВЛЯЕМ...";
+  status.textContent = "СОХРАНЯЕМ ТВОЙ ВЫБОР...";
+
+  try {
+    const response = await fetch(
+      `/api/matches/${currentMatchId}/select`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-telegram-init-data": tg.initData
+        },
+        body: JSON.stringify({
+          inventory_id: selectedBattleCharacter.inventory_id
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось выбрать бойца");
+    }
+
+    button.style.display = "none";
+    status.textContent =
+      "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+
+  } catch (error) {
+    alert(error.message);
+    button.disabled = false;
+    button.textContent = "ВЫБРАТЬ ЭТОГО БОЙЦА";
+    status.textContent = "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
+  }
+}
+
+// ЗАГРУЗКА ПРОФИЛЯ
 async function loadPlayer() {
   try {
     const response = await fetch("/api/me", {
@@ -818,6 +959,7 @@ async function loadPlayer() {
     console.error("Ошибка загрузки профиля:", error);
   }
 }
+
 
 async function openCase(caseType, button) {
   if (button.disabled) return;
@@ -1561,4 +1703,39 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <h2 style="color:#e33b2e; text-align:center;">ИСТОРИЯ ОБМЕНОВ</h2>
   <div id="exchange-history-list">ЗАГРУЗКА...</div>
   <button onclick="closeExchangeHistory()">НАЗАД</button>
+</section>
+
+  <!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
+<section id="battle-selection-screen"
+  style="display:none; padding:18px; min-height:70vh;">
+
+  <h2 style="color:#e33b2e; text-align:center; letter-spacing:2px;">
+    ⚔️ ВЫБОР БОЙЦА
+  </h2>
+
+  <p id="battle-match-info"
+    style="text-align:center; color:#ffb52e;">
+    МАТЧ
+  </p>
+
+  <p id="battle-selection-status"
+    style="text-align:center; color:#ccc;">
+    ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
+  </p>
+
+  <div id="battle-characters-list"
+    style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
+    ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...
+  </div>
+
+  <div id="battle-selected-info"
+    style="display:none; margin-top:18px; padding:15px; background:#222; border:1px solid #d52c22; text-align:center;">
+  </div>
+
+  <button id="battle-confirm-button"
+    onclick="confirmBattleCharacter()"
+    style="display:none; width:100%; margin-top:15px;">
+    ВЫБРАТЬ ЭТОГО БОЙЦА
+  </button>
+
 </section>
