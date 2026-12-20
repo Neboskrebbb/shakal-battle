@@ -2206,7 +2206,37 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 </section>
 
  
-<!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
+<!-- ВЫБОР ПЕРСОНАЖА ДЛЯ БОЯ -->
+<section id="battle-selection-screen"
+  style="display:none; padding:18px; color:white;">
+
+  <h2 style="text-align:center;color:#e33b2e;letter-spacing:3px;">
+    ВЫБОР БОЙЦА
+  </h2>
+
+  <p id="battle-match-info"
+    style="text-align:center;color:#ffb52e;font-weight:bold;">
+  </p>
+
+  <p id="battle-selection-status" style="text-align:center;">
+    ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
+  </p>
+
+  <div id="battle-characters-list"
+    style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+  </div>
+
+  <div id="battle-selected-info"
+    style="display:none;text-align:center;margin-top:20px;padding:15px;background:#211b19;border:1px solid #e33b2e;">
+  </div>
+
+  <button id="battle-confirm-button"
+    onclick="confirmBattleCharacter()"
+    style="display:none;width:100%;margin-top:15px;padding:15px;background:#a51f19;color:white;border:1px solid #ff493b;font-weight:bold;">
+    ПОДТВЕРДИТЬ ВЫБОР
+  </button>
+
+</section>
 
 <section id="battle-screen"
   style="display:none; position:relative; overflow:hidden; padding:18px; min-height:80vh; background:radial-gradient(ellipse at center, #38201c 0%, #171313 55%, #080808 100%); color:white;">
