@@ -1706,6 +1706,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 </section>
 
   <!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
+<!-- ЭКРАН ВЫБОРА ПЕРСОНАЖА ДЛЯ БОЯ -->
 <section id="battle-selection-screen"
   style="display:none; padding:18px; min-height:70vh;">
 
@@ -1723,19 +1724,23 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
   </p>
 
+  <!-- ПАНЕЛЬ ВЫБРАННОГО БОЙЦА СВЕРХУ -->
+  <div id="battle-selected-info"
+    style="display:none; margin:15px 0; padding:15px; background:#222; border:1px solid #d52c22; text-align:center;">
+  </div>
+
+  <button id="battle-confirm-button"
+    onclick="confirmBattleCharacter()"
+    style="display:none; width:100%; margin-bottom:20px;">
+    ВЫБРАТЬ ЭТОГО БОЙЦА
+  </button>
+
+  <!-- СПИСОК ПЕРСОНАЖЕЙ -->
   <div id="battle-characters-list"
     style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;">
     ЗАГРУЖАЕМ ПЕРСОНАЖЕЙ...
   </div>
 
-  <div id="battle-selected-info"
-    style="display:none; margin-top:18px; padding:15px; background:#222; border:1px solid #d52c22; text-align:center;">
-  </div>
-
-  <button id="battle-confirm-button"
-    onclick="confirmBattleCharacter()"
-    style="display:none; width:100%; margin-top:15px;">
-    ВЫБРАТЬ ЭТОГО БОЙЦА
-  </button>
-
 </section>
+
+ 
