@@ -1033,8 +1033,16 @@ function openBattleScreen(match) {
 
   document.querySelector("#battle-result-panel").style.display = "none";
 
-   // Пока не показываем кнопку запуска боя
-  document.querySelector("#battle-start-button").style.display = "none";
+  // Показываем кнопку только когда оба бойца выбраны
+const startButton = document.querySelector("#battle-start-button");
+
+if (match.status === "active") {
+  startButton.style.display = "block";
+  startButton.disabled = false;
+  startButton.textContent = "НАЧАТЬ БОЙ";
+} else {
+  startButton.style.display = "none";
+}
 }
 
 // ЗАГРУЗКА ПРОФИЛЯ
