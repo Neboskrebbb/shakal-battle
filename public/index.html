@@ -1543,13 +1543,48 @@ async function openCase(caseType, button) {
 
   
 
+
 async function openPaidCase(button, caseType = "common", price = 15) {
   if (button.disabled) return;
 
   button.disabled = true;
-  button.textContent = "СОЗДАЁМ СЧЁТ...";
+  button.textContent = "ПРОВЕРКА...";
 
   try {
+    // Сначала пробуем бесплатное открытие для администратора
+    const adminResponse = await fetch("/api/cases/open", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-telegram-init-data": tg.initData
+      },
+      body: JSON.stringify({
+        case_type: caseType
+      })
+    });
+
+    const adminResult = await adminResponse.json();
+
+    if (adminResponse.ok) {
+      if (!adminResult.character) {
+        throw new Error("Персонаж не получен");
+      }
+
+      await loadPlayer();
+      startRoulette(adminResult.character);
+      return;
+    }
+
+    // Если это не администратор — продолжаем обычную оплату
+    if (adminResponse.status !== 403) {
+      throw new Error(
+        adminResult.error || "Не удалось открыть кейс"
+      );
+    }
+
+    // Создаём счёт Telegram Stars
+    button.textContent = "СОЗДАЁМ СЧЁТ...";
+
     const response = await fetch("/api/cases/create-invoice", {
       method: "POST",
       headers: {
@@ -1633,12 +1668,13 @@ async function openPaidCase(button, caseType = "common", price = 15) {
 
   } catch (error) {
     alert(error.message);
-    console.error("Ошибка платного кейса:", error);
+    console.error("Ошибка открытия кейса:", error);
 
     button.disabled = false;
     button.textContent = `ОТКРЫТЬ ЗА ${price} ⭐`;
   }
 }
+
 
 
 
