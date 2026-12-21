@@ -776,6 +776,32 @@ header h1 {
   }
 }
 
+/* SHAKAL BATTLE — PULSE TRANSITION */
+
+@keyframes shakalPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: drop-shadow(0 0 0 rgba(255, 45, 35, 0));
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.015);
+    filter: drop-shadow(0 0 18px rgba(255, 45, 35, 0.65));
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 5px rgba(255, 45, 35, 0.2));
+  }
+}
+
+.pulse-screen {
+  animation: shakalPulse 0.55s ease-out;
+}
+    
 </style>
    
 </head>
@@ -1883,19 +1909,25 @@ function closeRoulette() {
     rouletteButton = null;
   }
 }
-  async function openCollection() {
-     
+async function openCollection() {
+
   document.querySelector("main").style.display = "none";
-document.querySelector("#admin-panel").style.display = "none";
-  document.querySelector("#collection").style.display = "block";
+  document.querySelector("#admin-panel").style.display = "none";
+
+  const screen = document.querySelector("#collection");
+  screen.style.display = "block";
+
+  screen.classList.remove("pulse-screen");
+  void screen.offsetWidth;
+  screen.classList.add("pulse-screen");
 
   const list = document.querySelector("#characters-list");
   list.innerHTML = "Загружаем персонажей...";
 
   try {
-   console.log("Telegram initData length:", tg.initData.length);
+    console.log("Telegram initData length:", tg.initData.length);
 
-const response = await fetch("/api/characters", {
+    const response = await fetch("/api/characters", {
       headers: {
         "x-telegram-init-data": tg.initData
       }
@@ -1913,23 +1945,23 @@ const response = await fetch("/api/characters", {
     }
 
     list.innerHTML = characters.map(character => `
-  <div class="case rarity-${character.rarity}">
-    <div>
-      ${character.image_url ? `
-        <img
-          src="${character.image_url}"
-          alt="${character.name}"
-          style="width:100%; max-width:220px; display:block; margin:0 auto 12px; border-radius:10px;"
-        >
-      ` : ""}
-      <strong>${character.name}</strong>
-      <small>${character.description || ""}</small>
-      <small>Редкость: ${character.rarity}</small>
-      <small>Сила: ${character.power}</small>
-      <small>${character.quote || ""}</small>
-    </div>
-  </div>
-`).join("");
+      <div class="case rarity-${character.rarity}">
+        <div>
+          ${character.image_url ? `
+            <img
+              src="${character.image_url}"
+              alt="${character.name}"
+              style="width:100%; max-width:220px; display:block; margin:0 auto 12px; border-radius:10px;"
+            >
+          ` : ""}
+          <strong>${character.name}</strong>
+          <small>${character.description || ""}</small>
+          <small>Редкость: ${character.rarity}</small>
+          <small>Сила: ${character.power}</small>
+          <small>${character.quote || ""}</small>
+        </div>
+      </div>
+    `).join("");
 
   } catch (error) {
     list.textContent = error.message;
@@ -1939,7 +1971,13 @@ const response = await fetch("/api/characters", {
 function openCases() {
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
-  document.querySelector("#cases-screen").style.display = "block";
+
+  const screen = document.querySelector("#cases-screen");
+  screen.style.display = "block";
+
+  screen.classList.remove("pulse-screen");
+  void screen.offsetWidth;
+  screen.classList.add("pulse-screen");
 }
   function closeCases() {
   document.querySelector("#cases-screen").style.display = "none";
@@ -1973,6 +2011,12 @@ async function openExchange() {
   document.querySelector("#cases-screen").style.display = "none";
 
   document.querySelector("#exchange-screen").style.display = "block";
+
+  const screen = document.querySelector("#exchange-screen");
+
+screen.classList.remove("pulse-screen");
+void screen.offsetWidth;
+screen.classList.add("pulse-screen");
 
   const list = document.querySelector("#exchange-cards");
   list.innerHTML = "ЗАГРУЖАЕМ ТВОИ КАРТЫ...";
@@ -2244,6 +2288,11 @@ async function openExchangeHistory() {
 function closeExchangeHistory() {
   document.querySelector("#exchange-history-screen").style.display = "none";
   document.querySelector("#exchange-screen").style.display = "block";
+const screen = document.querySelector("#exchange-screen");
+
+screen.classList.remove("pulse-screen");
+void screen.offsetWidth;
+screen.classList.add("pulse-screen");
 }
 
 // ===============================
