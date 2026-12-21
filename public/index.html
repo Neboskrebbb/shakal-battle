@@ -252,13 +252,53 @@
       transform: scale(.96);
     }
 
-    .battle {
-      width: 100%;
-      padding: 19px;
-      font-size: 16px;
-      margin-top: 8px;
-      background: #e33b2e;
-    }
+   .battle {
+  width: 100%;
+  min-height: 62px;
+  padding: 19px;
+  margin-top: 8px;
+
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+
+  background: linear-gradient(145deg, #a51d17, #450b09);
+  border: 2px solid #ff453a;
+  border-radius: 12px;
+
+  box-shadow:
+    0 0 8px rgba(255, 45, 35, 0.7),
+    0 0 20px rgba(255, 45, 35, 0.35),
+    inset 0 1px 5px rgba(255, 255, 255, 0.2);
+
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+
+  animation: battlePulse 2s ease-in-out infinite;
+  transition: transform 0.2s ease;
+}
+
+@keyframes battlePulse {
+  0%, 100% {
+    box-shadow:
+      0 0 8px rgba(255, 45, 35, 0.5),
+      0 0 16px rgba(255, 45, 35, 0.25),
+      inset 0 1px 5px rgba(255, 255, 255, 0.2);
+  }
+
+  50% {
+    box-shadow:
+      0 0 16px rgba(255, 45, 35, 1),
+      0 0 32px rgba(255, 45, 35, 0.65),
+      inset 0 1px 8px rgba(255, 255, 255, 0.3);
+  }
+}
+
+.battle:active {
+  transform: scale(0.96);
+  background: linear-gradient(145deg, #ff453a, #650d08);
+}
 
     .bottom {
       display: grid;
