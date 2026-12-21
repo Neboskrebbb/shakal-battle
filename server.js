@@ -974,6 +974,58 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
   }
 });
 
+// ===============================
+// ПЕРСОНАЖИ ДЛЯ РУЛЕТКИ ПО РЕДКОСТИ
+// ===============================
+
+app.get("/api/cases/roulette-characters", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const rarity = String(req.query.rarity || "").toLowerCase();
+
+    const allowedRarities = [
+      "common",
+      "rare",
+      "epic",
+      "legendary"
+    ];
+
+    if (!allowedRarities.includes(rarity)) {
+      return res.status(400).json({
+        error: "Неизвестная редкость"
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT id, name, description, quote, rarity, image_url, power
+       FROM characters
+       WHERE LOWER(rarity) = $1
+       ORDER BY RANDOM()`,
+      [rarity]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: "Нет персонажей этой редкости"
+      });
+    }
+
+    return res.json(result.rows);
+
+  } catch (error) {
+    console.error("Roulette characters error:", error.message);
+
+    return res.status(500).json({
+      error: "Не удалось загрузить персонажей для рулетки"
+    });
+  }
+});
+
 // История обменов игрока
 app.get("/api/exchange/history", requireTelegram, async (req, res) => {
   if (!pool) {
