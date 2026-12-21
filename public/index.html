@@ -1706,7 +1706,7 @@ async function openRandomCase(button) {
     }
 
     await loadPlayer();
-    startRoulette(result.character);
+    startRoulette(result.character, "all");
 
   } catch (error) {
     alert(error.message);
@@ -1717,12 +1717,13 @@ async function openRandomCase(button) {
   }
 }
   
-let rouletteButton = null;let exchangeCards = [];
+let rouletteButton = null;
+let exchangeCards = [];
   
 let selectedExchangeCard = null;
 
 
-async function startRoulette(winner) {
+async function startRoulette(winner, rouletteRarity = winner.rarity) {
   const screen = document.querySelector("#roulette-screen");
   const track = document.querySelector("#roulette-track");
   const result = document.querySelector("#roulette-result");
@@ -1735,7 +1736,7 @@ async function startRoulette(winner) {
   try {
     // Загружаем персонажей только нужной редкости
     const response = await fetch(
-      `/api/cases/roulette-characters?rarity=${encodeURIComponent(winner.rarity)}`,
+      `/api/cases/roulette-characters?rarity=${encodeURIComponent(rouletteRarity)}`,
       {
         headers: {
           "x-telegram-init-data": tg.initData
