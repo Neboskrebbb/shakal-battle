@@ -468,7 +468,149 @@ app.post("/api/exchange", requireTelegram, async (req, res) => {
   }
 });
 
- 
+
+// ===============================
+// RANDOM CASE — 100 XP
+// ===============================
+
+app.post("/api/cases/open-random", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const telegramId = String(req.telegramUser.id);
+  const isAdmin =
+    telegramId === String(ADMIN_TELEGRAM_ID);
+
+  let client;
+  let transactionStarted = false;
+
+  try {
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    await client.query(
+      `INSERT INTO players (telegram_id, username, first_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (telegram_id) DO NOTHING`,
+      [
+        telegramId,
+        req.telegramUser.username || null,
+        req.telegramUser.first_name || null
+      ]
+    );
+
+    const playerResult = await client.query(
+      `SELECT xp
+       FROM players
+       WHERE telegram_id = $1
+       FOR UPDATE`,
+      [telegramId]
+    );
+
+    if (playerResult.rows.length === 0) {
+      throw new Error("Player not found");
+    }
+
+    let totalXp = Number(playerResult.rows[0].xp);
+
+    // Списываем 100 XP только с обычного игрока
+    if (!isAdmin) {
+      const debitResult = await client.query(
+        `UPDATE players
+         SET xp = xp - 100
+         WHERE telegram_id = $1
+           AND xp >= 100
+         RETURNING xp`,
+        [telegramId]
+      );
+
+      if (debitResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(400).json({
+          error: "Недостаточно XP. Нужно 100 XP."
+        });
+      }
+
+      totalXp = Number(debitResult.rows[0].xp);
+
+      await client.query(
+        `INSERT INTO xp_transactions
+         (telegram_id, amount, reason)
+         VALUES ($1, -100, $2)`,
+        [telegramId, "Открытие RANDOM кейса"]
+      );
+    }
+
+    // Выбираем персонажа любой редкости
+    const characterResult = await client.query(
+      `SELECT id, name, description, quote, rarity, image_url, power
+       FROM characters
+       ORDER BY RANDOM()
+       LIMIT 1`
+    );
+
+    if (characterResult.rows.length === 0) {
+      throw new Error("Персонажи пока не добавлены");
+    }
+
+    const character = characterResult.rows[0];
+
+    await client.query(
+      `INSERT INTO case_openings
+       (telegram_id, character_id, case_type, stars_paid, xp_paid)
+       VALUES ($1, $2, $3, 0, $4)`,
+      [
+        telegramId,
+        character.id,
+        isAdmin ? "random_admin" : "random_xp",
+        isAdmin ? 0 : 100
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO player_inventory
+       (telegram_id, character_id)
+       VALUES ($1, $2)`,
+      [telegramId, character.id]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.json({
+      success: true,
+      character,
+      admin_free: isAdmin,
+      xp_spent: isAdmin ? 0 : 100,
+      total_xp: totalXp
+    });
+
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK");
+    }
+
+    console.error("Random case opening error:", error.message);
+
+    return res.status(500).json({
+      error: "Не удалось открыть RANDOM кейс"
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+});
+
+
 // ===============================
 // TELEGRAM STARS — СОЗДАНИЕ СЧЁТА
 // ===============================
