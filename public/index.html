@@ -1412,6 +1412,35 @@ function openBattleScreen(match) {
   const fighter1 = document.querySelector("#battle-player1");
   const fighter2 = document.querySelector("#battle-player2");
 
+// СБРОС ЭФФЕКТОВ ПРЕДЫДУЩЕГО БОЯ
+fighter1.classList.remove(
+  "winner",
+  "defeated",
+  "hit",
+  "attack-left",
+  "attack-right"
+);
+
+fighter2.classList.remove(
+  "winner",
+  "defeated",
+  "hit",
+  "attack-left",
+  "attack-right"
+);
+
+document.querySelector("#battle-player1-health").style.width = "100%";
+document.querySelector("#battle-player2-health").style.width = "100%";
+
+document.querySelector("#battle-screen").classList.remove(
+  "battle-shake",
+  "battle-flash"
+);
+
+document.querySelectorAll("#battle-screen .damage-number").forEach(
+  damage => damage.remove()
+);
+  
   fighter1.classList.remove("fighter-enter-left");
   fighter2.classList.remove("fighter-enter-right");
 
@@ -1431,41 +1460,68 @@ function openBattleScreen(match) {
 
   document.querySelector("#battle-result-panel").style.display = "none";
 
-  // Если матч уже завершён, показываем сохранённый результат
-  if (match.status === "finished" && match.battle_result) {
-    const battle = match.battle_result;
-    const me = String(tg.initDataUnsafe.user.id);
-    const winnerId = battle.winner_id == null
-      ? null
-      : String(battle.winner_id);
+ // Если матч уже завершён, показываем сохранённый результат
+if (match.status === "finished" && match.battle_result) {
+  const battle = match.battle_result;
+  const me = String(tg.initDataUnsafe.user.id);
 
-    let title;
+  const winnerId = battle.winner_id == null
+    ? null
+    : String(battle.winner_id);
 
-    if (battle.result === "draw") {
-      title = "🤝 НИЧЬЯ!";
-    } else if (winnerId === me) {
-      title = "🏆 ТЫ ПОБЕДИЛ!";
-    } else {
-      title = "💀 ТЫ ПРОИГРАЛ!";
-    }
+  let title;
 
-    document.querySelector("#battle-result-title").textContent = title;
+  if (battle.result === "draw") {
+    title = "🤝 НИЧЬЯ!";
 
-    document.querySelector("#battle-result-description").textContent =
-      `Игрок 1: ${battle.player1.final_power} силы · ` +
-      `Игрок 2: ${battle.player2.final_power} силы`;
+    fighter1.classList.add("defeated");
+    fighter2.classList.add("defeated");
 
-    const myPlayer =
-      String(battle.player1.telegram_id) === me
-        ? battle.player1
-        : battle.player2;
+    document.querySelector("#battle-player1-health").style.width = "0%";
+    document.querySelector("#battle-player2-health").style.width = "0%";
 
-    document.querySelector("#battle-result-xp").textContent =
-      `ТВОЯ НАГРАДА: +${myPlayer.xp_received} XP`;
+  } else if (
+    winnerId === String(battle.player1.telegram_id)
+  ) {
+    title = winnerId === me
+      ? "🏆 ТЫ ПОБЕДИЛ!"
+      : "💀 ТЫ ПРОИГРАЛ!";
 
-    document.querySelector("#battle-result-panel").style.display = "block";
-    document.querySelector("#battle-fight-text").textContent = "FIGHT OVER";
+    fighter1.classList.add("winner");
+    fighter2.classList.add("defeated");
+
+    document.querySelector("#battle-player1-health").style.width = "28%";
+    document.querySelector("#battle-player2-health").style.width = "0%";
+
+  } else {
+    title = winnerId === me
+      ? "🏆 ТЫ ПОБЕДИЛ!"
+      : "💀 ТЫ ПРОИГРАЛ!";
+
+    fighter2.classList.add("winner");
+    fighter1.classList.add("defeated");
+
+    document.querySelector("#battle-player1-health").style.width = "0%";
+    document.querySelector("#battle-player2-health").style.width = "28%";
   }
+
+  document.querySelector("#battle-result-title").textContent = title;
+
+  document.querySelector("#battle-result-description").textContent =
+    `Игрок 1: ${battle.player1.final_power} силы · ` +
+    `Игрок 2: ${battle.player2.final_power} силы`;
+
+  const myPlayer =
+    String(battle.player1.telegram_id) === me
+      ? battle.player1
+      : battle.player2;
+
+  document.querySelector("#battle-result-xp").textContent =
+    `ТВОЯ НАГРАДА: +${myPlayer.xp_received} XP`;
+
+  document.querySelector("#battle-result-panel").style.display = "block";
+  document.querySelector("#battle-fight-text").textContent = "FIGHT OVER";
+}
 
   // Показываем кнопку только когда оба бойца выбраны
 const startButton = document.querySelector("#battle-start-button");
@@ -1656,20 +1712,30 @@ async function startBattle() {
 
     await sleep(400);
 
-    if (battle.result === "player1_win") {
-      fighter2.classList.add("defeated");
-      setHealth(health1, 28);
-      setHealth(health2, 0);
-    } else if (battle.result === "player2_win") {
-      fighter1.classList.add("defeated");
-      setHealth(health1, 0);
-      setHealth(health2, 28);
-    } else {
-      fighter1.classList.add("defeated");
-      fighter2.classList.add("defeated");
-      setHealth(health1, 0);
-      setHealth(health2, 0);
-    }
+fighter1.classList.remove("winner", "defeated");
+fighter2.classList.remove("winner", "defeated");
+
+if (battle.result === "player1_win") {
+  fighter1.classList.add("winner");
+  fighter2.classList.add("defeated");
+
+  setHealth(health1, 28);
+  setHealth(health2, 0);
+
+} else if (battle.result === "player2_win") {
+  fighter2.classList.add("winner");
+  fighter1.classList.add("defeated");
+
+  setHealth(health1, 0);
+  setHealth(health2, 28);
+
+} else {
+  fighter1.classList.add("defeated");
+  fighter2.classList.add("defeated");
+
+  setHealth(health1, 0);
+  setHealth(health2, 0);
+}
 
     await sleep(900);
 
@@ -3390,6 +3456,43 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 #battle-screen .battle-fighter.defeated {
   animation: fighterDefeated .8s ease forwards;
 }
+
+    
+#battle-screen .battle-fighter.winner {
+  animation: winnerGlow 1.2s ease-in-out infinite alternate;
+  border: 2px solid #ffbf36;
+  box-shadow:
+    0 0 15px rgba(255,181,46,.8),
+    0 0 35px rgba(255,100,20,.45);
+  z-index: 3;
+}
+
+@keyframes winnerGlow {
+  from {
+    filter: brightness(1);
+    box-shadow: 0 0 12px rgba(255,181,46,.5);
+  }
+  to {
+    filter: brightness(1.5);
+    box-shadow: 0 0 30px rgba(255,181,46,.9);
+  }
+}
+
+#battle-screen #battle-result-panel {
+  animation: resultAppear .8s ease-out;
+}
+
+@keyframes resultAppear {
+  from {
+    opacity: 0;
+    transform: scale(.85) translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 
 #battle-screen .battle-impact {
   animation: battleImpact .35s ease-out;
