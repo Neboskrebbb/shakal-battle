@@ -2812,6 +2812,72 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
         font-size:34px;
       }
     }
+
+/* ============================= */
+/* SHAKAL BATTLE — GAMING NAV */
+/* ============================= */
+
+nav.bottom {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 8px;
+  background: linear-gradient(180deg, #252525, #090909);
+  border-top: 2px solid #a9231d;
+  box-shadow: 0 -4px 18px rgba(220, 35, 25, 0.2);
+}
+
+nav.bottom button {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 3px;
+  border: 1px solid #8e2923;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #303030, #111111);
+  color: #eeeeee;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  text-shadow: 0 0 5px rgba(255,255,255,0.25);
+  box-shadow:
+    inset 0 1px 2px rgba(255,255,255,0.12),
+    0 3px 7px rgba(0,0,0,0.7);
+  transition: 0.2s ease;
+}
+
+nav.bottom button:active {
+  transform: scale(0.93);
+  background: linear-gradient(145deg, #651b17, #260b09);
+  box-shadow: 0 0 14px rgba(255,45,35,0.65);
+  border-color: #ff453a;
+}
+
+nav.bottom button:first-child {
+  border-color: #e33b2e;
+  color: #ff655b;
+}
+
+nav.bottom button:nth-child(2) {
+  border-color: #777777;
+}
+
+nav.bottom button:nth-child(3) {
+  border-color: #39a94b;
+  color: #75ed83;
+}
+
+nav.bottom button:nth-child(4) {
+  border-color: #c49b38;
+  color: #f2ce68;
+}
+
+nav.bottom button:nth-child(5) {
+  border-color: #7777bb;
+  color: #aaaaff;
+}
+    
   </style>
 
   <h2 class="battle-title">SHAKAL BATTLE</h2>
