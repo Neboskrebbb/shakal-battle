@@ -473,6 +473,7 @@ app.post("/api/exchange", requireTelegram, async (req, res) => {
 // TELEGRAM STARS — СОЗДАНИЕ СЧЁТА
 // ===============================
 
+
 app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -481,15 +482,39 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
   }
 
   const telegramId = String(req.telegramUser.id);
-  const payload = `common_${crypto.randomUUID()}`;
-  const amount = 15;
+
+  const casePrices = {
+    common: 15,
+    rare: 20,
+    epic: 30,
+    legendary: 50
+  };
+
+  const caseTitles = {
+    common: "Common",
+    rare: "Rare",
+    epic: "Epic",
+    legendary: "Legendary"
+  };
+
+  const caseType = req.body?.case_type || "common";
+  const amount = casePrices[caseType];
+
+  if (!amount) {
+    return res.status(400).json({
+      error: "Неизвестный тип кейса"
+    });
+  }
+
+  const payload = `${caseType}_${crypto.randomUUID()}`;
+  const title = `${caseTitles[caseType]} кейс`;
 
   try {
     await pool.query(
       `INSERT INTO pending_payments
        (telegram_id, payload, amount, currency, case_type)
-       VALUES ($1, $2, $3, 'XTR', 'common')`,
-      [telegramId, payload, amount]
+       VALUES ($1, $2, $3, 'XTR', $4)`,
+      [telegramId, payload, amount, caseType]
     );
 
     const response = await fetch(
@@ -500,14 +525,14 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          title: "Common кейс",
-          description: "Открытие Common кейса SHAKAL BATTLE",
+          title,
+          description: `Открытие ${title} SHAKAL BATTLE`,
           payload,
           provider_token: "",
           currency: "XTR",
           prices: [
             {
-              label: "Common кейс",
+              label: title,
               amount
             }
           ]
@@ -532,7 +557,7 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
       });
     }
 
-        res.json({
+    res.json({
       success: true,
       invoice_url: result.result,
       payload
@@ -546,6 +571,7 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
     });
   }
 });
+
 
 // ===============================
 // ПРОВЕРКА СТАТУСА ОПЛАТЫ COMMON
@@ -1626,135 +1652,141 @@ app.post("/telegram/webhook", async (req, res) => {
   const message = update.message;
   const payment = message?.successful_payment;
 
-  if (payment) {
-    const client = await pool.connect();
 
-    try {
-      await client.query("BEGIN");
+if (payment) {
+  const client = await pool.connect();
 
-      const pendingResult = await client.query(
-        `SELECT *
-         FROM pending_payments
-         WHERE payload = $1
-         FOR UPDATE`,
-        [payment.invoice_payload]
-      );
+  try {
+    await client.query("BEGIN");
 
-      if (pendingResult.rows.length === 0) {
-        await client.query("ROLLBACK");
-        console.error("Payment order not found:", payment.invoice_payload);
-        return res.sendStatus(200);
-      }
+    const pendingResult = await client.query(
+      `SELECT *
+       FROM pending_payments
+       WHERE payload = $1
+       FOR UPDATE`,
+      [payment.invoice_payload]
+    );
 
-      const pending = pendingResult.rows[0];
-
-      // Повторное уведомление Telegram не выдаёт вторую карту
-      if (pending.status === "completed") {
-        await client.query("COMMIT");
-        return res.sendStatus(200);
-      }
-
-      // Проверяем покупателя, сумму и валюту
-      if (
-        pending.status !== "pending" ||
-        String(pending.telegram_id) !== String(message.from.id) ||
-        Number(pending.amount) !== Number(payment.total_amount) ||
-        pending.currency !== payment.currency ||
-        pending.case_type !== "common" ||
-        payment.currency !== "XTR"
-      ) {
-        await client.query("ROLLBACK");
-        console.error("Payment data mismatch:", payment.invoice_payload);
-        return res.sendStatus(200);
-      }
-
-      // Выбираем персонажа
-      const characterResult = await client.query(
-        `SELECT id, name, description, quote, rarity, image_url, power
-         FROM characters
-         WHERE rarity = 'common'
-         ORDER BY RANDOM()
-         LIMIT 1`
-      );
-
-      if (characterResult.rows.length === 0) {
-        throw new Error("No COMMON characters available");
-      }
-
-      const character = characterResult.rows[0];
-
-      // Регистрируем подтверждённый платёж
-      await client.query(
-        `INSERT INTO payments
-         (
-           telegram_id,
-           telegram_payment_charge_id,
-           provider_payment_charge_id,
-           amount,
-           currency,
-           case_type,
-           status
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, 'completed')`,
-        [
-          String(message.from.id),
-          payment.telegram_payment_charge_id,
-          payment.provider_payment_charge_id || null,
-          payment.total_amount,
-          payment.currency,
-          pending.case_type
-        ]
-      );
-
-      // Записываем открытие платного кейса
-      await client.query(
-        `INSERT INTO case_openings
-         (telegram_id, character_id, case_type, stars_paid, xp_paid)
-         VALUES ($1, $2, 'common_paid', $3, 0)`,
-        [
-          String(message.from.id),
-          character.id,
-          payment.total_amount
-        ]
-      );
-
-      // Выдаём персонажа
-      await client.query(
-        `INSERT INTO player_inventory
-         (telegram_id, character_id)
-         VALUES ($1, $2)`,
-        [String(message.from.id), character.id]
-      );
-
-      // Помечаем заказ завершённым
-           await client.query(
-        `UPDATE pending_payments
-         SET status = 'completed',
-             character_id = $2
-         WHERE id = $1`,
-        [pending.id, character.id]
-      );
-
-      await client.query("COMMIT");
-
-      console.log(
-        "Stars payment completed:",
-        payment.telegram_payment_charge_id
-      );
-
-      return res.sendStatus(200);
-
-    } catch (error) {
+    if (pendingResult.rows.length === 0) {
       await client.query("ROLLBACK");
-
-      console.error("Successful payment processing error:", error.message);
-
-      return res.sendStatus(500);
-
-    } finally {
-      client.release();
+      console.error("Payment order not found:", payment.invoice_payload);
+      return res.sendStatus(200);
     }
+
+    const pending = pendingResult.rows[0];
+
+    if (pending.status === "completed") {
+      await client.query("COMMIT");
+      return res.sendStatus(200);
+    }
+
+    const caseRarities = {
+      common: "common",
+      rare: "rare",
+      epic: "epic",
+      legendary: "legendary"
+    };
+
+    const rarity = caseRarities[pending.case_type];
+
+    if (
+      pending.status !== "pending" ||
+      String(pending.telegram_id) !== String(message.from.id) ||
+      Number(pending.amount) !== Number(payment.total_amount) ||
+      pending.currency !== payment.currency ||
+      !rarity ||
+      payment.currency !== "XTR"
+    ) {
+      await client.query("ROLLBACK");
+      console.error("Payment data mismatch:", payment.invoice_payload);
+      return res.sendStatus(200);
+    }
+
+    const characterResult = await client.query(
+      `SELECT id, name, description, quote, rarity, image_url, power
+       FROM characters
+       WHERE rarity = $1
+       ORDER BY RANDOM()
+       LIMIT 1`,
+      [rarity]
+    );
+
+    if (characterResult.rows.length === 0) {
+      throw new Error(`No ${rarity.toUpperCase()} characters available`);
+    }
+
+    const character = characterResult.rows[0];
+
+    await client.query(
+      `INSERT INTO payments
+       (
+         telegram_id,
+         telegram_payment_charge_id,
+         provider_payment_charge_id,
+         amount,
+         currency,
+         case_type,
+         status
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, 'completed')`,
+      [
+        String(message.from.id),
+        payment.telegram_payment_charge_id,
+        payment.provider_payment_charge_id || null,
+        payment.total_amount,
+        payment.currency,
+        pending.case_type
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO case_openings
+       (telegram_id, character_id, case_type, stars_paid, xp_paid)
+       VALUES ($1, $2, $3, $4, 0)`,
+      [
+        String(message.from.id),
+        character.id,
+        `${pending.case_type}_paid`,
+        payment.total_amount
+      ]
+    );
+
+    await client.query(
+      `INSERT INTO player_inventory
+       (telegram_id, character_id)
+       VALUES ($1, $2)`,
+      [String(message.from.id), character.id]
+    );
+
+    await client.query(
+      `UPDATE pending_payments
+       SET status = 'completed',
+           character_id = $2
+       WHERE id = $1`,
+      [pending.id, character.id]
+    );
+
+    await client.query("COMMIT");
+
+    console.log(
+      "Stars payment completed:",
+      payment.telegram_payment_charge_id,
+      "Case:",
+      pending.case_type
+    );
+
+    return res.sendStatus(200);
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Successful payment processing error:", error.message);
+    return res.sendStatus(500);
+
+  } finally {
+    client.release();
   }
+}
+
 
   // ===============================
   // 3. КОМАНДА /START
