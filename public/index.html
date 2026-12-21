@@ -1542,20 +1542,23 @@ async function openCase(caseType, button) {
 }
 
   
-async function openPaidCase(button) {
+
+async function openPaidCase(button, caseType = "common", price = 15) {
   if (button.disabled) return;
 
   button.disabled = true;
   button.textContent = "СОЗДАЁМ СЧЁТ...";
 
   try {
-    // Создаём счёт Telegram Stars
     const response = await fetch("/api/cases/create-invoice", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-telegram-init-data": tg.initData
-      }
+      },
+      body: JSON.stringify({
+        case_type: caseType
+      })
     });
 
     const invoice = await response.json();
@@ -1570,8 +1573,7 @@ async function openPaidCase(button) {
 
     button.textContent = "ОЖИДАНИЕ ОПЛАТЫ...";
 
-    // Открываем окно оплаты Telegram
-    const paymentStatus = await new Promise((resolve, reject) => {
+    const paymentStatus = await new Promise((resolve) => {
       tg.openInvoice(invoice.invoice_url, (status) => {
         resolve(status);
       });
@@ -1589,7 +1591,6 @@ async function openPaidCase(button) {
       throw new Error("Неизвестный статус оплаты");
     }
 
-    // Ждём подтверждения платежа от сервера
     let paidCharacter = null;
 
     for (let i = 0; i < 30; i++) {
@@ -1627,9 +1628,7 @@ async function openPaidCase(button) {
       );
     }
 
-    // Обновляем профиль и запускаем рулетку
     await loadPlayer();
-
     startRoulette(paidCharacter);
 
   } catch (error) {
@@ -1637,9 +1636,10 @@ async function openPaidCase(button) {
     console.error("Ошибка платного кейса:", error);
 
     button.disabled = false;
-    button.textContent = "ОТКРЫТЬ ЗА 15 ⭐";
+    button.textContent = `ОТКРЫТЬ ЗА ${price} ⭐`;
   }
 }
+
 
 
 document.addEventListener("DOMContentLoaded", loadPlayer);
@@ -2282,28 +2282,36 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629277/rare_case.png">
     <strong>RARE</strong>
     <small>20 ⭐</small>
-    <button onclick="alert('Скоро!')">ОТКРЫТЬ</button>
+   <button onclick="openPaidCase(this, 'rare', 20)">
+  ОТКРЫТЬ ЗА 20 ⭐
+</button>
   </div>
 
   <div class="case-card">
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629270/epic_case.png">
     <strong>EPIC</strong>
     <small>30 ⭐</small>
-    <button onclick="alert('Скоро!')">ОТКРЫТЬ</button>
+   <button onclick="openPaidCase(this, 'epic', 30)">
+  ОТКРЫТЬ ЗА 30 ⭐
+</button>
   </div>
 
   <div class="case-card">
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629294/legendary_case.png">
     <strong>LEGENDARY</strong>
     <small>50 ⭐</small>
-    <button onclick="alert('Скоро!')">ОТКРЫТЬ</button>
+   <button onclick="openPaidCase(this, 'legendary', 50)">
+  ОТКРЫТЬ ЗА 50 ⭐
+</button>
   </div>
 
   <div class="case-card">
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629301/random_case.png">
     <strong>RANDOM</strong>
     <small>100 XP</small>
-    <button onclick="alert('Скоро!')">ОТКРЫТЬ</button>
+   <button onclick="openRandomCase(this)">
+  ОТКРЫТЬ ЗА 100 XP
+</button>
   </div>
 
 </div>
