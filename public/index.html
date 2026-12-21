@@ -24,7 +24,7 @@
         url("/mobile (1).png");
       background-size: cover;
       background-position: center;
-      background-attachment: fixed;
+     background-attachment: scroll;
       background-repeat: no-repeat;
     }
 
@@ -851,9 +851,18 @@ header h1 {
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <script>
-  const tg = window.Telegram.WebApp;
+ const tg = window.Telegram.WebApp;
+
 tg.ready();
-tg.expand();
+
+if (
+  tg.isVersionAtLeast("8.0") &&
+  typeof tg.requestFullscreen === "function"
+) {
+  tg.requestFullscreen();
+} else {
+  tg.expand();
+}
 
 
 let matchmakingTimer = null;
