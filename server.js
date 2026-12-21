@@ -883,6 +883,59 @@ app.get("/api/payments/history", requireTelegram, async (req, res) => {
 // FREE COMMON CASE — РАЗ В 72 ЧАСА
 // ===============================
 
+app.get("/api/cases/free-status", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const telegramId = String(req.telegramUser.id);
+    const isAdmin =
+      String(telegramId) === String(ADMIN_TELEGRAM_ID);
+
+    if (isAdmin) {
+      return res.json({
+        remaining_seconds: 0
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT
+         GREATEST(
+           0,
+           CEIL(EXTRACT(EPOCH FROM (
+             opened_at + INTERVAL '72 hours' - NOW()
+           )))
+         )::INTEGER AS remaining_seconds
+       FROM case_openings
+       WHERE telegram_id = $1
+         AND (
+           case_type = 'common_free'
+           OR (case_type = 'common' AND stars_paid = 0)
+         )
+       ORDER BY opened_at DESC
+       LIMIT 1`,
+      [telegramId]
+    );
+
+    const remaining = result.rows.length > 0
+      ? result.rows[0].remaining_seconds
+      : 0;
+
+    return res.json({
+      remaining_seconds: remaining
+    });
+
+  } catch (error) {
+    console.error("Free case status error:", error.message);
+
+    return res.status(500).json({
+      error: "Could not get free case status"
+    });
+  }
+});
 
 app.post("/api/cases/open", requireTelegram, async (req, res) => {
   if (!pool) {
