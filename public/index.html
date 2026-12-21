@@ -2206,7 +2206,57 @@ function closeExchangeHistory() {
   document.querySelector("#exchange-history-screen").style.display = "none";
   document.querySelector("#exchange-screen").style.display = "block";
 }
-  async function checkAdmin() {
+
+// ===============================
+// ИСТОРИЯ ПОКУПОК TELEGRAM STARS
+// ===============================
+
+async function openPaymentHistory() {
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("#payment-history-screen").style.display = "block";
+
+  const list = document.querySelector("#payment-history-list");
+  list.textContent = "ЗАГРУЖАЕМ ИСТОРИЮ...";
+
+  try {
+    const response = await fetch("/api/payments/history", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить историю покупок");
+    }
+
+    const history = await response.json();
+
+    if (!history.length) {
+      list.textContent = "ПОКА НЕТ ПОКУПОК ЗА STARS.";
+      return;
+    }
+
+    list.innerHTML = history.map(item => `
+      <div class="exchange-history-item">
+        <strong>${String(item.case_type || "").toUpperCase()} CASE</strong>
+        <span>${item.amount} ⭐</span>
+        <small>Персонаж: ${item.character_name || "Не указан"}</small>
+        <small>Редкость: ${item.rarity || "—"}</small>
+        <small>${new Date(item.created_at).toLocaleString("ru-RU")}</small>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    list.textContent = error.message;
+  }
+}
+
+function closePaymentHistory() {
+  document.querySelector("#payment-history-screen").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "block";
+}
+
+async function checkAdmin() {
   const adminPanel = document.querySelector("#admin-panel");
 
   // По умолчанию скрываем панель
@@ -2398,7 +2448,24 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
 </div>
 
+  <button onclick="openPaymentHistory()">
+    ИСТОРИЯ ПОКУПОК
+  </button>
+
   <button onclick="closeCases()">НАЗАД</button>
+</section>
+  <section id="payment-history-screen" style="display:none; padding:18px;">
+  <h2 style="color:#e33b2e; text-align:center;">
+    ИСТОРИЯ ПОКУПОК
+  </h2>
+
+  <div id="payment-history-list">
+    ЗАГРУЗКА...
+  </div>
+
+  <button onclick="closePaymentHistory()">
+    НАЗАД
+  </button>
 </section>
   <section id="collection" style="display: none;">
   <h2>МОЯ КОЛЛЕКЦИЯ</h2>
