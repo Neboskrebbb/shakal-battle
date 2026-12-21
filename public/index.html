@@ -1407,6 +1407,20 @@ function openBattleScreen(match) {
   document.querySelector("#battle-player2-power").textContent =
     "СИЛА: " + (match.player2_character_power ?? "—");
 
+
+  // АНИМАЦИЯ ПОЯВЛЕНИЯ БОЙЦОВ
+  const fighter1 = document.querySelector("#battle-player1");
+  const fighter2 = document.querySelector("#battle-player2");
+
+  fighter1.classList.remove("fighter-enter-left");
+  fighter2.classList.remove("fighter-enter-right");
+
+  void fighter1.offsetWidth;
+
+  fighter1.classList.add("fighter-enter-left");
+  fighter2.classList.add("fighter-enter-right");
+
+  
   // Подготовка арены
   document.querySelector("#battle-arena-status").textContent =
     match.status === "finished"
@@ -2951,6 +2965,50 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
       animation:enterRight .7s ease-out;
     }
 
+    
+#battle-screen .battle-arena {
+  animation: arenaAppear .8s ease-out;
+}
+
+#battle-screen .battle-fighter {
+  opacity: 0;
+}
+
+#battle-screen .battle-fighter.fighter-enter-left {
+  animation: enterLeft .8s ease-out forwards;
+}
+
+#battle-screen .battle-fighter.fighter-enter-right {
+  animation: enterRight .8s ease-out forwards;
+}
+
+#battle-screen .battle-divider {
+  animation: vsPulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes arenaAppear {
+  from {
+    opacity: 0;
+    transform: scale(.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes vsPulse {
+  from {
+    text-shadow: 0 0 8px #ff3b20;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    text-shadow: 0 0 24px #ffb52e;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+
     @keyframes enterLeft {
       from { transform:translateX(-100px); opacity:0; }
       to { transform:translateX(0); opacity:1; }
@@ -3188,8 +3246,7 @@ nav.bottom button:nth-child(5) {
 (function () {
   const music = document.querySelector("#background-music");
   const toggle = document.querySelector("#music-toggle");
-  const volume = document.querySelector("#music-volume");
-
+  
   music.volume = 0.4;
 
   async function playMusic() {
@@ -3215,11 +3272,5 @@ nav.bottom button:nth-child(5) {
       pauseMusic();
     }
   });
-
-  volume.addEventListener("input", function () {
-    music.volume = Number(volume.value) / 100;
-  });
 })();
 </script>
-
- 
