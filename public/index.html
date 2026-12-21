@@ -166,10 +166,55 @@
   margin-bottom: 10px;
 }
 
+
 .case-card strong {
   display: block;
   margin-bottom: 8px;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
 }
+
+/* COMMON — серый */
+.case-card:nth-child(1) strong {
+  color: #A0A0A0;
+  text-shadow: 0 0 10px rgba(160,160,160,0.5);
+}
+
+/* RARE — синий */
+.case-card:nth-child(2) strong {
+  color: #3498DB;
+  text-shadow: 0 0 12px rgba(52,152,219,0.7);
+}
+
+/* EPIC — фиолетовый */
+.case-card:nth-child(3) strong {
+  color: #A855F7;
+  text-shadow: 0 0 12px rgba(168,85,247,0.7);
+}
+
+/* LEGENDARY — золотой */
+.case-card:nth-child(4) strong {
+  color: #FFD700;
+  text-shadow: 0 0 14px rgba(255,215,0,0.7);
+}
+
+/* RANDOM — разноцветный */
+.case-card:nth-child(5) strong {
+  background: linear-gradient(
+    90deg,
+    #3498DB,
+    #A855F7,
+    #FFD700,
+    #e33b2e
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-weight: 900;
+}
+
 
 .case-card small {
   display: block;
