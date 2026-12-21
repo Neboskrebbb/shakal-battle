@@ -1721,7 +1721,8 @@ let rouletteButton = null;let exchangeCards = [];
   
 let selectedExchangeCard = null;
 
-function startRoulette(winner) {
+
+async function startRoulette(winner) {
   const screen = document.querySelector("#roulette-screen");
   const track = document.querySelector("#roulette-track");
   const result = document.querySelector("#roulette-result");
@@ -1731,99 +1732,105 @@ function startRoulette(winner) {
     '.case-card button[disabled]'
   );
 
- result.style.display = "none";
-result.style.animation = "none";
+  try {
+    // Загружаем персонажей только нужной редкости
+    const response = await fetch(
+      `/api/cases/roulette-characters?rarity=${encodeURIComponent(winner.rarity)}`,
+      {
+        headers: {
+          "x-telegram-init-data": tg.initData
+        }
+      }
+    );
 
-winnerBox.innerHTML = "";
-winnerBox.style.animation = "none";
+    const characters = await response.json();
 
-void result.offsetWidth;
-
-result.style.animation = "";
-winnerBox.style.animation = "";
-
-  const characters = [
-    {
-      name: "Инспектор Котеджа",
-      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597614/inspektorkotedja.png"
-    },
-    {
-      name: "Депутат",
-      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597900/deputat.png"
-    },
-    {
-      name: "Аменасексибабелан",
-      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597901/amenasexybabelan.png"
-    },
-    {
-      name: "Doublegnatik",
-      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797597901/doublegnatik.png"
-    },
-    {
-      name: "Тузобур",
-      image_url: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797624830/tuzobur.png"
+    if (!response.ok || !Array.isArray(characters) || characters.length === 0) {
+      throw new Error("Не удалось загрузить карточки нужной редкости");
     }
-  ];
 
-  const winnerIndex = 35;
-  const totalCards = 45;
+    result.style.display = "none";
+    result.style.animation = "none";
 
-  track.style.transition = "none";
-  track.style.transform = "translateX(0)";
-  track.innerHTML = "";
+    winnerBox.innerHTML = "";
+    winnerBox.style.animation = "none";
 
-  for (let i = 0; i < totalCards; i++) {
-    const character = i === winnerIndex
-      ? winner
-      : characters[Math.floor(Math.random() * characters.length)];
+    void result.offsetWidth;
 
-    const card = document.createElement("div");
-   card.className = i === winnerIndex
-  ? "roulette-card roulette-winner-card"
-  : "roulette-card";
+    result.style.animation = "";
+    winnerBox.style.animation = "";
 
-    card.innerHTML = `
-      <img src="${character.image_url || ""}">
-      <strong>${character.name}</strong>
-    `;
+    const winnerIndex = 35;
+    const totalCards = 45;
 
-    track.appendChild(card);
-  }
+    track.style.transition = "none";
+    track.style.transform = "translateX(0)";
+    track.innerHTML = "";
 
-  screen.style.display = "flex";
+    for (let i = 0; i < totalCards; i++) {
+      const character = i === winnerIndex
+        ? winner
+        : characters[Math.floor(Math.random() * characters.length)];
 
-  const windowElement = document.querySelector(".roulette-window");
-  const cardWidth = 153;
-  const winnerPosition = winnerIndex * cardWidth;
-  const offset = windowElement.clientWidth / 2 - winnerPosition - 72.5;
+      const card = document.createElement("div");
 
-  requestAnimationFrame(() => {
+      card.className = i === winnerIndex
+        ? "roulette-card roulette-winner-card"
+        : "roulette-card";
+
+      card.innerHTML = `
+        <img src="${character.image_url || ""}">
+        <strong>${character.name}</strong>
+      `;
+
+      track.appendChild(card);
+    }
+
+    screen.style.display = "flex";
+
+    const windowElement = document.querySelector(".roulette-window");
+    const cardWidth = 153;
+    const winnerPosition = winnerIndex * cardWidth;
+    const offset = windowElement.clientWidth / 2 - winnerPosition - 72.5;
+
     requestAnimationFrame(() => {
-      track.style.transition =
-        "transform 6s cubic-bezier(0.12, 0.75, 0.15, 1)";
+      requestAnimationFrame(() => {
+        track.style.transition =
+          "transform 6s cubic-bezier(0.12, 0.75, 0.15, 1)";
 
-      track.style.transform = `translateX(${offset}px)`;
+        track.style.transform = `translateX(${offset}px)`;
+      });
     });
-  });
 
-  track.addEventListener("transitionend", function animationFinished() {
-    track.removeEventListener("transitionend", animationFinished);
+    track.addEventListener("transitionend", function animationFinished() {
+      track.removeEventListener("transitionend", animationFinished);
 
-    winnerBox.innerHTML = `
-      <img src="${winner.image_url || ""}">
-      <h3>${winner.name}</h3>
-      <p>Сила: ${winner.power}</p>
-      <p>Редкость: ${winner.rarity}</p>
-    `;
+      winnerBox.innerHTML = `
+        <img src="${winner.image_url || ""}">
+        <h3>${winner.name}</h3>
+        <p>Сила: ${winner.power}</p>
+        <p>Редкость: ${winner.rarity}</p>
+      `;
 
-    result.style.display = "block";
+      result.style.display = "block";
+
+      if (rouletteButton) {
+        rouletteButton.disabled = false;
+        rouletteButton.textContent = "ОТКРЫТЬ";
+      }
+    });
+
+  } catch (error) {
+    console.error("Ошибка рулетки:", error);
+    alert(error.message);
 
     if (rouletteButton) {
       rouletteButton.disabled = false;
       rouletteButton.textContent = "ОТКРЫТЬ";
     }
-  });
+  }
 }
+
 
 function closeRoulette() {
   document.querySelector("#roulette-screen").style.display = "none";
