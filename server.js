@@ -354,6 +354,52 @@ app.get("/api/characters", requireTelegram, async (req, res) => {
     });
   }
 });
+
+// РЕЙТИНГ ИГРОКОВ
+app.get("/api/rating", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `WITH ranked_players AS (
+        SELECT
+          telegram_id,
+          username,
+          first_name,
+          photo_url,
+          wins,
+          losses,
+          xp,
+          ROW_NUMBER() OVER (
+            ORDER BY wins DESC, xp DESC, telegram_id ASC
+          ) AS position
+        FROM players
+      )
+      SELECT *
+      FROM ranked_players
+      WHERE position <= 100 OR telegram_id = $1
+      ORDER BY position ASC`,
+      [req.telegramUser.id]
+    );
+
+    res.json({
+      players: result.rows,
+      current_player_id: String(req.telegramUser.id)
+    });
+
+  } catch (error) {
+    console.error("Rating loading error:", error.message);
+
+    res.status(500).json({
+      error: "Could not load rating"
+    });
+  }
+});
+
 // Получение карт, доступных для обмена
 app.get("/api/exchange/cards", requireTelegram, async (req, res) => {
   if (!pool) {
