@@ -649,6 +649,7 @@ app.get("/api/cases/payment-status", requireTelegram, async (req, res) => {
 // FREE COMMON CASE — РАЗ В 72 ЧАСА
 // ===============================
 
+
 app.post("/api/cases/open", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -660,14 +661,42 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
   let transactionStarted = false;
 
   try {
+    const telegramId = String(req.telegramUser.id);
+    const isAdmin =
+      String(telegramId) === String(ADMIN_TELEGRAM_ID);
+
+    const requestedCase = req.body?.case_type || "common_free";
+
+    const caseRarities = {
+      common: "common",
+      common_free: "common",
+      rare: "rare",
+      epic: "epic",
+      legendary: "legendary",
+      random: null
+    };
+
+    // Администратору доступны все кейсы.
+    // Остальным — только бесплатный COMMON.
+    if (isAdmin) {
+      if (!Object.prototype.hasOwnProperty.call(caseRarities, requestedCase)) {
+        return res.status(400).json({
+          error: "Неизвестный тип кейса"
+        });
+      }
+    } else {
+      if (requestedCase !== "common_free") {
+        return res.status(403).json({
+          error: "Этот кейс доступен только администратору бесплатно"
+        });
+      }
+    }
+
     client = await pool.connect();
 
     await client.query("BEGIN");
     transactionStarted = true;
 
-    const telegramId = String(req.telegramUser.id);
-
-    // Создаём игрока, если его ещё нет
     await client.query(
       `INSERT INTO players (telegram_id, username, first_name)
        VALUES ($1, $2, $3)
@@ -679,7 +708,6 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
       ]
     );
 
-    // Блокируем игрока, чтобы нельзя было открыть два кейса одновременно
     await client.query(
       `SELECT telegram_id
        FROM players
@@ -688,70 +716,87 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
       [telegramId]
     );
 
-    // Проверяем последнее бесплатное открытие
-    const cooldownResult = await client.query(
-      `SELECT
-         GREATEST(
-           0,
-           CEIL(EXTRACT(EPOCH FROM (
-             opened_at + INTERVAL '72 hours' - NOW()
-           )))
-         )::INTEGER AS remaining_seconds
-       FROM case_openings
-      WHERE telegram_id = $1
-  AND (
-    case_type = 'common_free'
-    OR (case_type = 'common' AND stars_paid = 0)
-  )
-ORDER BY opened_at DESC
-       LIMIT 1`,
-      [telegramId]
-    );
+    // Обычный игрок проверяется на таймер 72 часа.
+    if (!isAdmin) {
+      const cooldownResult = await client.query(
+        `SELECT
+           GREATEST(
+             0,
+             CEIL(EXTRACT(EPOCH FROM (
+               opened_at + INTERVAL '72 hours' - NOW()
+             )))
+           )::INTEGER AS remaining_seconds
+         FROM case_openings
+         WHERE telegram_id = $1
+           AND (
+             case_type = 'common_free'
+             OR (case_type = 'common' AND stars_paid = 0)
+           )
+         ORDER BY opened_at DESC
+         LIMIT 1`,
+        [telegramId]
+      );
 
-    if (
-      cooldownResult.rows.length > 0 &&
-      cooldownResult.rows[0].remaining_seconds > 0
-    ) {
-      const remaining = cooldownResult.rows[0].remaining_seconds;
+      if (
+        cooldownResult.rows.length > 0 &&
+        cooldownResult.rows[0].remaining_seconds > 0
+      ) {
+        const remaining = cooldownResult.rows[0].remaining_seconds;
 
-      await client.query("ROLLBACK");
-      transactionStarted = false;
+        await client.query("ROLLBACK");
+        transactionStarted = false;
 
-      return res.status(429).json({
-        error: "Бесплатный кейс пока недоступен",
-        retry_after_seconds: remaining
-      });
+        return res.status(429).json({
+          error: "Бесплатный кейс пока недоступен",
+          retry_after_seconds: remaining
+        });
+      }
     }
 
-    // Выбираем случайного COMMON-персонажа
-    const characterResult = await client.query(
-      `SELECT id, name, description, quote, rarity, image_url, power
-       FROM characters
-       WHERE rarity = 'common'
-       ORDER BY RANDOM()
-       LIMIT 1`
-    );
+    const rarity = caseRarities[requestedCase];
+
+    let characterResult;
+
+    if (rarity) {
+      characterResult = await client.query(
+        `SELECT id, name, description, quote, rarity, image_url, power
+         FROM characters
+         WHERE rarity = $1
+         ORDER BY RANDOM()
+         LIMIT 1`,
+        [rarity]
+      );
+    } else {
+      characterResult = await client.query(
+        `SELECT id, name, description, quote, rarity, image_url, power
+         FROM characters
+         ORDER BY RANDOM()
+         LIMIT 1`
+      );
+    }
 
     if (characterResult.rows.length === 0) {
       await client.query("ROLLBACK");
       transactionStarted = false;
 
       return res.status(400).json({
-        error: "No COMMON characters available"
+        error: "В этом кейсе пока нет персонажей"
       });
     }
 
     const character = characterResult.rows[0];
 
-    // Записываем бесплатное открытие
+    const openingType = isAdmin
+      ? `${requestedCase === "common_free" ? "common" : requestedCase}_admin`
+      : "common_free";
+
     await client.query(
       `INSERT INTO case_openings
        (telegram_id, character_id, case_type, stars_paid, xp_paid)
-       VALUES ($1, $2, 'common_free', 0, 0)`,
-      [telegramId, character.id]
+       VALUES ($1, $2, $3, 0, 0)`,
+      [telegramId, character.id, openingType]
     );
 
-    // Добавляем персонажа в коллекцию
     await client.query(
       `INSERT INTO player_inventory
        (telegram_id, character_id)
@@ -764,8 +809,9 @@ ORDER BY opened_at DESC
 
     return res.json({
       success: true,
-      character: character,
-      next_free_case_hours: 72
+      character,
+      admin_free: isAdmin,
+      next_free_case_hours: isAdmin ? 0 : 72
     });
 
   } catch (error) {
@@ -773,10 +819,10 @@ ORDER BY opened_at DESC
       await client.query("ROLLBACK");
     }
 
-    console.error("Free case opening error:", error.message);
+    console.error("Case opening error:", error.message);
 
     return res.status(500).json({
-      error: "Could not open free case"
+      error: "Could not open case"
     });
 
   } finally {
@@ -785,6 +831,7 @@ ORDER BY opened_at DESC
     }
   }
 });
+
 // История обменов игрока
 app.get("/api/exchange/history", requireTelegram, async (req, res) => {
   if (!pool) {
