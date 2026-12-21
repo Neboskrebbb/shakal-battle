@@ -469,6 +469,86 @@ app.post("/api/exchange", requireTelegram, async (req, res) => {
 });
 
  
+// ===============================
+// TELEGRAM STARS — СОЗДАНИЕ СЧЁТА
+// ===============================
+
+app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const telegramId = String(req.telegramUser.id);
+  const payload = `common_${crypto.randomUUID()}`;
+  const amount = 15;
+
+  try {
+    await pool.query(
+      `INSERT INTO pending_payments
+       (telegram_id, payload, amount, currency, case_type)
+       VALUES ($1, $2, $3, 'XTR', 'common')`,
+      [telegramId, payload, amount]
+    );
+
+    const response = await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/createInvoiceLink`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          title: "Common кейс",
+          description: "Открытие Common кейса SHAKAL BATTLE",
+          payload,
+          provider_token: "",
+          currency: "XTR",
+          prices: [
+            {
+              label: "Common кейс",
+              amount
+            }
+          ]
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!result.ok || !result.result) {
+      await pool.query(
+        `UPDATE pending_payments
+         SET status = 'failed'
+         WHERE payload = $1`,
+        [payload]
+      );
+
+      console.error("Invoice creation error:", result.description);
+
+      return res.status(500).json({
+        error: "Не удалось создать счёт Telegram Stars"
+      });
+    }
+
+    res.json({
+      success: true,
+      invoice_url: result.result
+    });
+
+  } catch (error) {
+    console.error("Invoice route error:", error.message);
+
+    res.status(500).json({
+      error: "Не удалось создать счёт"
+    });
+  }
+});
+// ===============================
+// FREE COMMON CASE — РАЗ В 72 ЧАСА
+// ===============================
+
 app.post("/api/cases/open", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -476,22 +556,73 @@ app.post("/api/cases/open", requireTelegram, async (req, res) => {
     });
   }
 
-  const client = await pool.connect();
+  let client;
+  let transactionStarted = false;
 
   try {
-    await client.query("BEGIN");
+    client = await pool.connect();
 
-   // Проверяем, что игрок существует
-await client.query(
-  `INSERT INTO players (telegram_id, username, first_name)
-   VALUES ($1, $2, $3)
-   ON CONFLICT (telegram_id) DO NOTHING`,
-  [
-    req.telegramUser.id,
-    req.telegramUser.username || null,
-    req.telegramUser.first_name || null
-  ]
-);
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const telegramId = String(req.telegramUser.id);
+
+    // Создаём игрока, если его ещё нет
+    await client.query(
+      `INSERT INTO players (telegram_id, username, first_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (telegram_id) DO NOTHING`,
+      [
+        telegramId,
+        req.telegramUser.username || null,
+        req.telegramUser.first_name || null
+      ]
+    );
+
+    // Блокируем игрока, чтобы нельзя было открыть два кейса одновременно
+    await client.query(
+      `SELECT telegram_id
+       FROM players
+       WHERE telegram_id = $1
+       FOR UPDATE`,
+      [telegramId]
+    );
+
+    // Проверяем последнее бесплатное открытие
+    const cooldownResult = await client.query(
+      `SELECT
+         GREATEST(
+           0,
+           CEIL(EXTRACT(EPOCH FROM (
+             opened_at + INTERVAL '72 hours' - NOW()
+           )))
+         )::INTEGER AS remaining_seconds
+       FROM case_openings
+      WHERE telegram_id = $1
+  AND (
+    case_type = 'common_free'
+    OR (case_type = 'common' AND stars_paid = 0)
+  )
+ORDER BY opened_at DESC
+       LIMIT 1`,
+      [telegramId]
+    );
+
+    if (
+      cooldownResult.rows.length > 0 &&
+      cooldownResult.rows[0].remaining_seconds > 0
+    ) {
+      const remaining = cooldownResult.rows[0].remaining_seconds;
+
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(429).json({
+        error: "Бесплатный кейс пока недоступен",
+        retry_after_seconds: remaining
+      });
+    }
+
     // Выбираем случайного COMMON-персонажа
     const characterResult = await client.query(
       `SELECT id, name, description, quote, rarity, image_url, power
@@ -503,6 +634,7 @@ await client.query(
 
     if (characterResult.rows.length === 0) {
       await client.query("ROLLBACK");
+      transactionStarted = false;
 
       return res.status(400).json({
         error: "No COMMON characters available"
@@ -511,43 +643,48 @@ await client.query(
 
     const character = characterResult.rows[0];
 
-    // Записываем открытие кейса
+    // Записываем бесплатное открытие
     await client.query(
       `INSERT INTO case_openings
        (telegram_id, character_id, case_type, stars_paid, xp_paid)
-       VALUES ($1, $2, $3, 0, 0)`,
-      [req.telegramUser.id, character.id, "common"]
+       VALUES ($1, $2, 'common_free', 0, 0)`,
+      [telegramId, character.id]
     );
 
-    // Добавляем персонажа в инвентарь
+    // Добавляем персонажа в коллекцию
     await client.query(
       `INSERT INTO player_inventory
        (telegram_id, character_id)
        VALUES ($1, $2)`,
-      [req.telegramUser.id, character.id]
+      [telegramId, character.id]
     );
 
     await client.query("COMMIT");
+    transactionStarted = false;
 
-    res.json({
+    return res.json({
       success: true,
-      character: character
+      character: character,
+      next_free_case_hours: 72
     });
 
   } catch (error) {
-    await client.query("ROLLBACK");
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK");
+    }
 
-    console.error("Case opening error:", error.message);
+    console.error("Free case opening error:", error.message);
 
-    res.status(500).json({
-      error: "Could not open case"
+    return res.status(500).json({
+      error: "Could not open free case"
     });
 
   } finally {
-    client.release();
+    if (client) {
+      client.release();
+    }
   }
 });
-
 // История обменов игрока
 app.get("/api/exchange/history", requireTelegram, async (req, res) => {
   if (!pool) {
@@ -1344,42 +1481,237 @@ app.post("/telegram/webhook", async (req, res) => {
     return res.sendStatus(401);
   }
 
-  const message = req.body?.message;
+  const update = req.body || {};
 
-  // Подтверждаем получение обновления
-  res.sendStatus(200);
+  // ===============================
+  // 1. ПРОВЕРКА ПЛАТЕЖА ПЕРЕД ОПЛАТОЙ
+  // ===============================
 
-  if (!message || !message.text) return;
+  if (update.pre_checkout_query) {
+    const query = update.pre_checkout_query;
+    let paymentIsValid = false;
 
-  const command = message.text.trim().split(/\s+/)[0].split("@")[0];
-
-  if (command === "/start") {
     try {
-      const response = await fetch(
-        `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+      const result = await pool.query(
+        `SELECT id
+         FROM pending_payments
+         WHERE payload = $1
+           AND telegram_id = $2
+           AND amount = $3
+           AND currency = $4
+           AND case_type = 'common'
+           AND status = 'pending'`,
+        [
+          query.invoice_payload,
+          String(query.from.id),
+          query.total_amount,
+          query.currency
+        ]
+      );
+
+      paymentIsValid = result.rows.length > 0;
+    } catch (error) {
+      console.error("Pre-checkout validation error:", error.message);
+    }
+
+    try {
+      const answer = await fetch(
+        `https://api.telegram.org/bot${BOT_TOKEN}/answerPreCheckoutQuery`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            chat_id: message.chat.id,
-            text:
-              "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
-              "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
+            pre_checkout_query_id: query.id,
+            ok: paymentIsValid,
+            ...(!paymentIsValid
+              ? { error_message: "Счёт недействителен. Создайте новый." }
+              : {})
           })
         }
       );
 
-      const result = await response.json();
+      const answerResult = await answer.json();
 
-      if (!result.ok) {
-        console.error("Telegram sendMessage error:", result.description);
+      if (!answerResult.ok) {
+        console.error("Pre-checkout answer error:", answerResult.description);
       }
+
+      return res.sendStatus(200);
     } catch (error) {
-      console.error("Telegram message error:", error.message);
+      console.error("Pre-checkout response error:", error.message);
+      return res.sendStatus(500);
     }
   }
+
+  // ===============================
+  // 2. УСПЕШНАЯ ОПЛАТА
+  // ===============================
+
+  const message = update.message;
+  const payment = message?.successful_payment;
+
+  if (payment) {
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const pendingResult = await client.query(
+        `SELECT *
+         FROM pending_payments
+         WHERE payload = $1
+         FOR UPDATE`,
+        [payment.invoice_payload]
+      );
+
+      if (pendingResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        console.error("Payment order not found:", payment.invoice_payload);
+        return res.sendStatus(200);
+      }
+
+      const pending = pendingResult.rows[0];
+
+      // Повторное уведомление Telegram не выдаёт вторую карту
+      if (pending.status === "completed") {
+        await client.query("COMMIT");
+        return res.sendStatus(200);
+      }
+
+      // Проверяем покупателя, сумму и валюту
+      if (
+        pending.status !== "pending" ||
+        String(pending.telegram_id) !== String(message.from.id) ||
+        Number(pending.amount) !== Number(payment.total_amount) ||
+        pending.currency !== payment.currency ||
+        pending.case_type !== "common" ||
+        payment.currency !== "XTR"
+      ) {
+        await client.query("ROLLBACK");
+        console.error("Payment data mismatch:", payment.invoice_payload);
+        return res.sendStatus(200);
+      }
+
+      // Выбираем персонажа
+      const characterResult = await client.query(
+        `SELECT id, name, description, quote, rarity, image_url, power
+         FROM characters
+         WHERE rarity = 'common'
+         ORDER BY RANDOM()
+         LIMIT 1`
+      );
+
+      if (characterResult.rows.length === 0) {
+        throw new Error("No COMMON characters available");
+      }
+
+      const character = characterResult.rows[0];
+
+      // Регистрируем подтверждённый платёж
+      await client.query(
+        `INSERT INTO payments
+         (
+           telegram_id,
+           telegram_payment_charge_id,
+           provider_payment_charge_id,
+           amount,
+           currency,
+           case_type,
+           status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, 'completed')`,
+        [
+          String(message.from.id),
+          payment.telegram_payment_charge_id,
+          payment.provider_payment_charge_id || null,
+          payment.total_amount,
+          payment.currency,
+          pending.case_type
+        ]
+      );
+
+      // Записываем открытие платного кейса
+      await client.query(
+        `INSERT INTO case_openings
+         (telegram_id, character_id, case_type, stars_paid, xp_paid)
+         VALUES ($1, $2, 'common_paid', $3, 0)`,
+        [
+          String(message.from.id),
+          character.id,
+          payment.total_amount
+        ]
+      );
+
+      // Выдаём персонажа
+      await client.query(
+        `INSERT INTO player_inventory
+         (telegram_id, character_id)
+         VALUES ($1, $2)`,
+        [String(message.from.id), character.id]
+      );
+
+      // Помечаем заказ завершённым
+      await client.query(
+        `UPDATE pending_payments
+         SET status = 'completed'
+         WHERE id = $1`,
+        [pending.id]
+      );
+
+      await client.query("COMMIT");
+
+      console.log(
+        "Stars payment completed:",
+        payment.telegram_payment_charge_id
+      );
+
+      return res.sendStatus(200);
+
+    } catch (error) {
+      await client.query("ROLLBACK");
+
+      console.error("Successful payment processing error:", error.message);
+
+      return res.sendStatus(500);
+
+    } finally {
+      client.release();
+    }
+  }
+
+  // ===============================
+  // 3. КОМАНДА /START
+  // ===============================
+
+  if (message?.text) {
+    const command = message.text.trim().split(/\s+/)[0].split("@")[0];
+
+    if (command === "/start") {
+      try {
+        await fetch(
+          `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              chat_id: message.chat.id,
+              text:
+                "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
+                "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
+            })
+          }
+        );
+      } catch (error) {
+        console.error("Telegram start error:", error.message);
+      }
+    }
+  }
+
+  return res.sendStatus(200);
 });
 
 // Запуск сервера и подключение webhook
@@ -1397,7 +1729,7 @@ app.listen(PORT, "0.0.0.0", async () => {
         body: JSON.stringify({
           url: TELEGRAM_WEBHOOK_URL,
           secret_token: TELEGRAM_WEBHOOK_SECRET,
-          allowed_updates: ["message"],
+          allowed_updates: ["message", "pre_checkout_query"],
           drop_pending_updates: false
         })
       }
