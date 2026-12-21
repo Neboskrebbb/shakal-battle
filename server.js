@@ -548,19 +548,64 @@ app.post("/api/cases/open-random", requireTelegram, async (req, res) => {
       );
     }
 
-    // Выбираем персонажа любой редкости
-    const characterResult = await client.query(
-      `SELECT id, name, description, quote, rarity, image_url, power
-       FROM characters
-       ORDER BY RANDOM()
-       LIMIT 1`
-    );
+// Шансы выпадения редкости
+const rarityChances = {
+  common: 60,
+  rare: 25,
+  epic: 12,
+  legendary: 3
+};
 
-    if (characterResult.rows.length === 0) {
-      throw new Error("Персонажи пока не добавлены");
-    }
+// Проверяем, какие редкости есть в базе
+const availableRaritiesResult = await client.query(
+  `SELECT DISTINCT LOWER(rarity) AS rarity
+   FROM characters
+   WHERE LOWER(rarity) = ANY($1::text[])`,
+  [["common", "rare", "epic", "legendary"]]
+);
 
-    const character = characterResult.rows[0];
+const availableRarities = availableRaritiesResult.rows
+  .map(row => row.rarity)
+  .filter(rarity => rarityChances[rarity]);
+
+if (availableRarities.length === 0) {
+  throw new Error("Персонажи пока не добавлены");
+}
+
+// Суммируем шансы доступных редкостей
+const totalChance = availableRarities.reduce(
+  (sum, rarity) => sum + rarityChances[rarity],
+  0
+);
+
+// Случайно выбираем редкость
+let randomChance = Math.random() * totalChance;
+let selectedRarity = availableRarities[0];
+
+for (const rarity of availableRarities) {
+  randomChance -= rarityChances[rarity];
+
+  if (randomChance < 0) {
+    selectedRarity = rarity;
+    break;
+  }
+}
+
+// Выбираем случайного персонажа выбранной редкости
+const characterResult = await client.query(
+  `SELECT id, name, description, quote, rarity, image_url, power
+   FROM characters
+   WHERE LOWER(rarity) = $1
+   ORDER BY RANDOM()
+   LIMIT 1`,
+  [selectedRarity]
+);
+
+if (characterResult.rows.length === 0) {
+  throw new Error("Не удалось выбрать персонажа");
+}
+
+const character = characterResult.rows[0];
 
     await client.query(
       `INSERT INTO case_openings
