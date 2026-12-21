@@ -740,6 +740,42 @@
   animation: exchangeXpAppear 0.6s ease-out both;
 }
 
+    /* Кнопка получения XP */
+#exchange-claim {
+  width: 100%;
+  margin-top: 15px;
+  font-size: 16px;
+  background: #e33b2e;
+  animation: exchangeXpAppear 0.6s ease-out both;
+}
+
+/* ЗЕЛЁНЫЙ НЕОНОВЫЙ ЭФФЕКТ SHAKAL BATTLE */
+header h1 {
+  background: linear-gradient(
+    90deg,
+    #eeeeee 0%,
+    #eeeeee 35%,
+    #39ff14 50%,
+    #eeeeee 65%,
+    #eeeeee 100%
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: shakalNeon 3s linear infinite alternate;
+  filter: drop-shadow(0 0 5px #39ff14);
+}
+
+@keyframes shakalNeon {
+  from {
+    background-position: 100% center;
+  }
+  to {
+    background-position: -100% center;
+  }
+}
+
 </style>
    
 </head>
