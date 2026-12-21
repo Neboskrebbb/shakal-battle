@@ -2230,8 +2230,87 @@ async function openRating() {
 
     const data = await response.json();
 
-    // Отображение рейтинга подключим следующим шагом.
-    console.log("Данные рейтинга:", data);
+       const players = data.players || [];
+    const currentId = String(data.current_player_id);
+
+    const myPlayer = players.find(
+      player => String(player.telegram_id) === currentId
+    );
+
+    const myPlace = document.querySelector("#rating-my-place");
+
+    if (myPlayer) {
+      myPlace.innerHTML = `
+        <strong>ТВОЁ МЕСТО: #${myPlayer.position}</strong>
+        <div style="margin-top:8px;">
+          🏆 Побед: ${myPlayer.wins} |
+          Поражений: ${myPlayer.losses}
+        </div>
+        <div>⭐ Опыт: ${myPlayer.xp} XP</div>
+      `;
+    } else {
+      myPlace.textContent = "ТВОЁ МЕСТО ПОКА НЕ ОПРЕДЕЛЕНО";
+    }
+
+    const ratingList = document.querySelector("#rating-list");
+
+    if (players.length === 0) {
+      ratingList.textContent = "ПОКА НЕТ ИГРОКОВ В РЕЙТИНГЕ";
+    } else {
+      ratingList.innerHTML = players
+        .filter(player => Number(player.position) <= 100)
+        .map(player => {
+          const position = Number(player.position);
+
+          const medal =
+            position === 1 ? "🥇" :
+            position === 2 ? "🥈" :
+            position === 3 ? "🥉" :
+            `#${position}`;
+
+         const name = String(
+  player.first_name || player.username || "Игрок"
+).replace(/[&<>"']/g, char => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+}[char]));
+          return `
+            <div style="
+              display:flex;
+              align-items:center;
+              gap:12px;
+              margin-bottom:10px;
+              padding:12px;
+              background:${position <= 3 ? "#30201b" : "#1c1c1c"};
+              border:1px solid ${position === 1 ? "#d6a52b" : position === 2 ? "#aaa" : position === 3 ? "#a66b3d" : "#383838"};
+              border-radius:10px;
+            ">
+              <div style="
+                min-width:35px;
+                font-size:20px;
+                font-weight:bold;
+                text-align:center;
+              ">${medal}</div>
+
+              <div style="flex:1; min-width:0;">
+                <strong>${name}</strong>
+                <div style="font-size:12px; color:#aaa; margin-top:5px;">
+                  🏆 ${player.wins} побед · ${player.losses} поражений
+                </div>
+              </div>
+
+              <div style="
+                color:#f0bd43;
+                font-weight:bold;
+                white-space:nowrap;
+              ">${player.xp} XP</div>
+            </div>
+          `;
+        }).join("");
+    }
 
   } catch (error) {
     console.error("Ошибка загрузки рейтинга:", error);
