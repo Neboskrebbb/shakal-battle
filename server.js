@@ -532,9 +532,10 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
       });
     }
 
-    res.json({
+        res.json({
       success: true,
-      invoice_url: result.result
+      invoice_url: result.result,
+      payload
     });
 
   } catch (error) {
@@ -542,6 +543,79 @@ app.post("/api/cases/create-invoice", requireTelegram, async (req, res) => {
 
     res.status(500).json({
       error: "Не удалось создать счёт"
+    });
+  }
+});
+
+// ===============================
+// ПРОВЕРКА СТАТУСА ОПЛАТЫ COMMON
+// ===============================
+
+app.get("/api/cases/payment-status", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  const payload = String(req.query.payload || "");
+
+  if (!payload || payload.length > 200) {
+    return res.status(400).json({
+      error: "Неверный номер заказа"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         pp.status,
+         c.id,
+         c.name,
+         c.description,
+         c.quote,
+         c.rarity,
+         c.image_url,
+         c.power
+       FROM pending_payments pp
+       LEFT JOIN characters c ON c.id = pp.character_id
+       WHERE pp.payload = $1
+         AND pp.telegram_id = $2`,
+      [payload, String(req.telegramUser.id)]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: "Заказ не найден"
+      });
+    }
+
+    const order = result.rows[0];
+
+    if (order.status !== "completed" || !order.id) {
+      return res.json({
+        status: order.status
+      });
+    }
+
+    return res.json({
+      status: "completed",
+      character: {
+        id: order.id,
+        name: order.name,
+        description: order.description,
+        quote: order.quote,
+        rarity: order.rarity,
+        image_url: order.image_url,
+        power: order.power
+      }
+    });
+
+  } catch (error) {
+    console.error("Payment status error:", error.message);
+
+    return res.status(500).json({
+      error: "Не удалось проверить оплату"
     });
   }
 });
@@ -1653,11 +1727,12 @@ app.post("/telegram/webhook", async (req, res) => {
       );
 
       // Помечаем заказ завершённым
-      await client.query(
+           await client.query(
         `UPDATE pending_payments
-         SET status = 'completed'
+         SET status = 'completed',
+             character_id = $2
          WHERE id = $1`,
-        [pending.id]
+        [pending.id, character.id]
       );
 
       await client.query("COMMIT");
