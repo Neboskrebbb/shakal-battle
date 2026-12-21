@@ -832,6 +832,53 @@ app.get("/api/cases/payment-status", requireTelegram, async (req, res) => {
     });
   }
 });
+
+
+// ===============================
+// ИСТОРИЯ ПОКУПОК TELEGRAM STARS
+// ===============================
+
+app.get("/api/payments/history", requireTelegram, async (req, res) => {
+  if (!pool) {
+    return res.status(500).json({
+      error: "Database is not configured"
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         p.id,
+         p.amount,
+         p.currency,
+         p.case_type,
+         p.status,
+         p.created_at,
+         c.id AS character_id,
+         c.name AS character_name,
+         c.rarity,
+         c.image_url,
+         c.power
+       FROM payments p
+       LEFT JOIN characters c ON c.id = p.character_id
+       WHERE p.telegram_id = $1
+         AND p.status = 'completed'
+       ORDER BY p.created_at DESC`,
+      [String(req.telegramUser.id)]
+    );
+
+    return res.json(result.rows);
+
+  } catch (error) {
+    console.error("Payment history error:", error.message);
+
+    return res.status(500).json({
+      error: "Не удалось загрузить историю покупок"
+    });
+  }
+});
+
+
 // ===============================
 // FREE COMMON CASE — РАЗ В 72 ЧАСА
 // ===============================
@@ -2013,27 +2060,29 @@ if (payment) {
 
     const character = characterResult.rows[0];
 
-    await client.query(
-      `INSERT INTO payments
-       (
-         telegram_id,
-         telegram_payment_charge_id,
-         provider_payment_charge_id,
-         amount,
-         currency,
-         case_type,
-         status
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, 'completed')`,
-      [
-        String(message.from.id),
-        payment.telegram_payment_charge_id,
-        payment.provider_payment_charge_id || null,
-        payment.total_amount,
-        payment.currency,
-        pending.case_type
-      ]
-    );
+   await client.query(
+  `INSERT INTO payments
+   (
+     telegram_id,
+     telegram_payment_charge_id,
+     provider_payment_charge_id,
+     amount,
+     currency,
+     case_type,
+     status,
+     character_id
+   )
+   VALUES ($1, $2, $3, $4, $5, $6, 'completed', $7)`,
+  [
+    String(message.from.id),
+    payment.telegram_payment_charge_id,
+    payment.provider_payment_charge_id || null,
+    payment.total_amount,
+    payment.currency,
+    pending.case_type,
+    character.id
+  ]
+);
 
     await client.query(
       `INSERT INTO case_openings
