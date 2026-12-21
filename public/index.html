@@ -1680,7 +1680,45 @@ async function openPaidCase(button, caseType = "common", price = 15) {
 
 document.addEventListener("DOMContentLoaded", loadPlayer);
 
+async function openRandomCase(button) {
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ОТКРЫВАЕМ...";
+
+  try {
+    const response = await fetch("/api/cases/open-random", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось открыть RANDOM");
+    }
+
+    if (!result.character) {
+      throw new Error("Персонаж не получен");
+    }
+
+    await loadPlayer();
+    startRoulette(result.character);
+
+  } catch (error) {
+    alert(error.message);
+    console.error("Ошибка RANDOM кейса:", error);
+
+    button.disabled = false;
+    button.textContent = "ОТКРЫТЬ ЗА 100 XP";
+  }
+}
+  
 let rouletteButton = null;let exchangeCards = [];
+  
 let selectedExchangeCard = null;
 
 function startRoulette(winner) {
