@@ -1316,26 +1316,101 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
 });
 
 
+
+// ===============================
+// TELEGRAM BOT — WEBHOOK И /START
+// ===============================
+
+const TELEGRAM_WEBHOOK_URL =
+  "https://shakal-battle.onrender.com/telegram/webhook";
+
+const TELEGRAM_WEBHOOK_SECRET = crypto
+  .createHmac("sha256", BOT_TOKEN)
+  .update("SHAKAL_BATTLE_WEBHOOK_SECRET")
+  .digest("hex");
+
+// Приём сообщений от Telegram
+app.post("/telegram/webhook", async (req, res) => {
+  const receivedSecret =
+    req.get("X-Telegram-Bot-Api-Secret-Token") || "";
+
+  const receivedBuffer = Buffer.from(receivedSecret);
+  const expectedBuffer = Buffer.from(TELEGRAM_WEBHOOK_SECRET);
+
+  if (
+    receivedBuffer.length !== expectedBuffer.length ||
+    !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)
+  ) {
+    return res.sendStatus(401);
+  }
+
+  const message = req.body?.message;
+
+  // Подтверждаем получение обновления
+  res.sendStatus(200);
+
+  if (!message || !message.text) return;
+
+  const command = message.text.trim().split(/\s+/)[0].split("@")[0];
+
+  if (command === "/start") {
+    try {
+      const response = await fetch(
+        `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            chat_id: message.chat.id,
+            text:
+              "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
+              "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!result.ok) {
+        console.error("Telegram sendMessage error:", result.description);
+      }
+    } catch (error) {
+      console.error("Telegram message error:", error.message);
+    }
+  }
+});
+
+// Запуск сервера и подключение webhook
 app.listen(PORT, "0.0.0.0", async () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
 
   try {
     const response = await fetch(
-      `https://api.telegram.org/bot${BOT_TOKEN}/getWebhookInfo`
+      `https://api.telegram.org/bot${BOT_TOKEN}/setWebhook`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          url: TELEGRAM_WEBHOOK_URL,
+          secret_token: TELEGRAM_WEBHOOK_SECRET,
+          allowed_updates: ["message"],
+          drop_pending_updates: false
+        })
+      }
     );
 
     const data = await response.json();
 
     if (data.ok) {
-      console.log("TELEGRAM WEBHOOK CHECK:", {
-        url: data.result.url || "NOT SET",
-        pending_updates: data.result.pending_update_count,
-        last_error: data.result.last_error_message || null
-      });
+      console.log("TELEGRAM WEBHOOK SET:", TELEGRAM_WEBHOOK_URL);
     } else {
-      console.log("Telegram API error:", data.description);
+      console.error("TELEGRAM WEBHOOK ERROR:", data.description);
     }
   } catch (error) {
-    console.error("Webhook check failed:", error.message);
+    console.error("Webhook setup failed:", error.message);
   }
 });
