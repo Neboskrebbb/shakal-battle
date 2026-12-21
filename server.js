@@ -1895,7 +1895,7 @@ app.post("/telegram/webhook", async (req, res) => {
            AND telegram_id = $2
            AND amount = $3
            AND currency = $4
-           AND case_type = 'common'
+          AND case_type IN ('common', 'rare', 'epic', 'legendary')
            AND status = 'pending'`,
         [
           query.invoice_payload,
