@@ -1031,37 +1031,47 @@ app.get("/api/cases/roulette-characters", requireTelegram, async (req, res) => {
   }
 
   try {
-    const rarity = String(req.query.rarity || "").toLowerCase();
+   const rarity = String(req.query.rarity || "").toLowerCase();
 
-    const allowedRarities = [
-      "common",
-      "rare",
-      "epic",
-      "legendary"
-    ];
+const allowedRarities = [
+  "common",
+  "rare",
+  "epic",
+  "legendary",
+  "all"
+];
 
-    if (!allowedRarities.includes(rarity)) {
-      return res.status(400).json({
-        error: "Неизвестная редкость"
-      });
-    }
+if (!allowedRarities.includes(rarity)) {
+  return res.status(400).json({
+    error: "Неизвестная редкость"
+  });
+}
 
-    const result = await pool.query(
-      `SELECT id, name, description, quote, rarity, image_url, power
-       FROM characters
-       WHERE LOWER(rarity) = $1
-       ORDER BY RANDOM()`,
-      [rarity]
-    );
+let result;
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        error: "Нет персонажей этой редкости"
-      });
-    }
+if (rarity === "all") {
+  result = await pool.query(
+    `SELECT id, name, description, quote, rarity, image_url, power
+     FROM characters
+     WHERE LOWER(rarity) IN ('common', 'rare', 'epic', 'legendary')
+     ORDER BY RANDOM()`
+  );
+} else {
+  result = await pool.query(
+    `SELECT id, name, description, quote, rarity, image_url, power
+     FROM characters
+     WHERE LOWER(rarity) = $1
+     ORDER BY RANDOM()`,
+    [rarity]
+  );
+}
 
+if (result.rows.length === 0) {
+  return res.status(404).json({
+    error: "Нет персонажей этой редкости"
+  });
+}
     return res.json(result.rows);
-
   } catch (error) {
     console.error("Roulette characters error:", error.message);
 
