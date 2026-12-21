@@ -121,6 +121,7 @@ app.get("/api/db-check", async (req, res) => {
   }
 });
 
+
 app.get("/api/me", requireTelegram, async (req, res) => {
   if (!pool) {
     return res.status(500).json({
@@ -128,27 +129,82 @@ app.get("/api/me", requireTelegram, async (req, res) => {
     });
   }
 
+  let client;
+
   try {
     const user = req.telegramUser;
 
-    const result = await pool.query(
-     `INSERT INTO players (telegram_id, username, first_name, photo_url)
- VALUES ($1, $2, $3, $4)
- ON CONFLICT (telegram_id)
- DO UPDATE SET
-   username = EXCLUDED.username,
-   first_name = EXCLUDED.first_name,
-   photo_url = EXCLUDED.photo_url
- RETURNING xp, wins, losses`,
-    [
-  user.id,
-  user.username || null,
-  user.first_name || null,
-  user.photo_url || null
-]
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+
+    // Проверяем, новый ли это игрок
+    const insertResult = await client.query(
+      `INSERT INTO players
+       (telegram_id, username, first_name, photo_url)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (telegram_id) DO NOTHING
+       RETURNING xp, wins, losses`,
+      [
+        user.id,
+        user.username || null,
+        user.first_name || null,
+        user.photo_url || null
+      ]
     );
 
-    const stats = result.rows[0];
+    let stats;
+
+    if (insertResult.rows.length > 0) {
+      // Новый игрок — выбираем случайную Common-карту
+      const characterResult = await client.query(
+        `SELECT id
+         FROM characters
+         WHERE rarity = 'common'
+         ORDER BY RANDOM()
+         LIMIT 1`
+      );
+
+      if (characterResult.rows.length === 0) {
+        throw new Error("No common characters available");
+      }
+
+      // Добавляем стартовую карту в коллекцию
+      await client.query(
+        `INSERT INTO player_inventory
+         (telegram_id, character_id)
+         VALUES ($1, $2)`,
+        [
+          user.id,
+          characterResult.rows[0].id
+        ]
+      );
+
+      stats = insertResult.rows[0];
+
+      console.log("Starter Common card granted to player:", user.id);
+
+    } else {
+      // Существующий игрок — обновляем профиль без выдачи карты
+      const updateResult = await client.query(
+        `UPDATE players
+         SET username = $2,
+             first_name = $3,
+             photo_url = $4
+         WHERE telegram_id = $1
+         RETURNING xp, wins, losses`,
+        [
+          user.id,
+          user.username || null,
+          user.first_name || null,
+          user.photo_url || null
+        ]
+      );
+
+      stats = updateResult.rows[0];
+    }
+
+    await client.query("COMMIT");
 
     res.json({
       id: user.id,
@@ -159,14 +215,25 @@ app.get("/api/me", requireTelegram, async (req, res) => {
       losses: stats.losses,
       is_admin: String(user.id) === String(ADMIN_TELEGRAM_ID)
     });
+
   } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK").catch(() => {});
+    }
+
     console.error("Player registration error:", error.message);
 
     res.status(500).json({
       error: "Could not load player profile"
     });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
+
 app.get("/api/admin/check", requireTelegram, requireAdmin, (req, res) => {
   res.json({
     status: "ok",
