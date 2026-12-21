@@ -1458,44 +1458,106 @@ function returnToMainMenu() {
   checkAdmin();
 }
 
-async function openCase(caseType, button) {
+
+async function openPaidCase(button) {
   if (button.disabled) return;
 
   button.disabled = true;
-  button.textContent = "ОТКРЫВАЕМ...";
+  button.textContent = "СОЗДАЁМ СЧЁТ...";
 
   try {
-    const response = await fetch("/api/cases/open", {
+    // Создаём счёт Telegram Stars
+    const response = await fetch("/api/cases/create-invoice", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-telegram-init-data": tg.initData
-      },
-      body: JSON.stringify({
-        case_type: caseType
-      })
+      }
     });
 
-    const result = await response.json();
+    const invoice = await response.json();
 
-    if (!response.ok) {
-      throw new Error(result.error || "Не удалось открыть кейс");
+    if (!response.ok || !invoice.invoice_url) {
+      throw new Error(invoice.error || "Не удалось создать счёт");
     }
 
-    console.log("Выигранная карточка:", result.character);
+    if (!tg || typeof tg.openInvoice !== "function") {
+      throw new Error("Открой игру через Telegram");
+    }
 
+    button.textContent = "ОЖИДАНИЕ ОПЛАТЫ...";
+
+    // Открываем окно оплаты Telegram
+    const paymentStatus = await new Promise((resolve, reject) => {
+      tg.openInvoice(invoice.invoice_url, (status) => {
+        resolve(status);
+      });
+    });
+
+    if (paymentStatus === "cancelled") {
+      throw new Error("Оплата отменена");
+    }
+
+    if (paymentStatus === "failed") {
+      throw new Error("Оплата не прошла");
+    }
+
+    if (paymentStatus !== "paid" && paymentStatus !== "pending") {
+      throw new Error("Неизвестный статус оплаты");
+    }
+
+    // Ждём подтверждения платежа от сервера
+    let paidCharacter = null;
+
+    for (let i = 0; i < 30; i++) {
+      const statusResponse = await fetch(
+        "/api/cases/payment-status?payload=" +
+        encodeURIComponent(invoice.payload),
+        {
+          headers: {
+            "x-telegram-init-data": tg.initData
+          }
+        }
+      );
+
+      const result = await statusResponse.json();
+
+      if (!statusResponse.ok) {
+        throw new Error(result.error || "Ошибка проверки оплаты");
+      }
+
+      if (result.status === "completed" && result.character) {
+        paidCharacter = result.character;
+        break;
+      }
+
+      if (result.status === "failed") {
+        throw new Error("Платёж не был завершён");
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+
+    if (!paidCharacter) {
+      throw new Error(
+        "Платёж обрабатывается. Подожди немного и проверь коллекцию."
+      );
+    }
+
+    // Обновляем профиль и запускаем рулетку
     await loadPlayer();
 
-    startRoulette(result.character);
+    startRoulette(paidCharacter);
 
   } catch (error) {
     alert(error.message);
-    console.error("Ошибка открытия кейса:", error);
+    console.error("Ошибка платного кейса:", error);
 
     button.disabled = false;
-    button.textContent = "ОТКРЫТЬ";
+    button.textContent = "ОТКРЫТЬ ЗА 15 ⭐";
   }
 }
+
 
 document.addEventListener("DOMContentLoaded", loadPlayer);
 
@@ -2118,13 +2180,21 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   </h2>
     <div class="cases-grid">
 
-  <div class="case-card">
-    <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png">
-    <strong>COMMON</strong>
-    <small>15 ⭐</small>
-    <button onclick="openCase('common', this)">ОТКРЫТЬ</button>
-  </div>
+ <div class="case-card">
+  <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png">
 
+  <strong>COMMON</strong>
+
+  <small>Бесплатно раз в 72 часа</small>
+  <button onclick="openCase('common_free', this)">
+    БЕСПЛАТНО
+  </button>
+
+  <small>15 ⭐</small>
+  <button onclick="openPaidCase(this)">
+    ОТКРЫТЬ ЗА 15 ⭐
+  </button>
+</div>
   <div class="case-card">
     <img src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629277/rare_case.png">
     <strong>RARE</strong>
