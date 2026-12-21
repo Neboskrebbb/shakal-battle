@@ -2529,11 +2529,51 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     НАЧАТЬ БОЙ
   </button>
 
-  <button onclick="location.reload()"
-    class="battle-action">
-    ВЕРНУТЬСЯ
-  </button>
+  <button onclick="returnToMainMenu()"
+  class="battle-action">
+  ВЕРНУТЬСЯ
+</button>
 
+</section>
+
+  <!-- РУЛЕТКА ОТКРЫТИЯ КЕЙСА -->
+<section id="roulette-screen">
+  <h2>🎁 ТВОЙ ВЫИГРЫШ</h2>
+
+  <div class="roulette-window">
+    <div class="roulette-pointer"></div>
+    <div id="roulette-track" class="roulette-track"></div>
+  </div>
+
+  <div id="roulette-result">
+    <div id="roulette-winner"></div>
+  </div>
+
+  <button onclick="closeRoulette()">ЗАКРЫТЬ</button>
+</section>
+
+<!-- УВЕДОМЛЕНИЕ ОБ ОТМЕНЕ МАТЧА -->
+<section id="match-cancelled-screen"
+  style="display:none; position:fixed; inset:0; z-index:1500; background:rgba(0,0,0,0.97); color:white; padding:25px 18px; text-align:center; flex-direction:column; align-items:center; justify-content:center;">
+
+  <img
+    src="https://res.cloudinary.com/ixnxtdpe/image/upload/v1797779155/%D1%87%D0%BE%D1%80%D1%822.png"
+    alt="Соперник отменил матч"
+    style="width:220px; max-width:75vw; display:block; margin:0 auto 20px;">
+
+  <h2 style="color:#e33b2e; letter-spacing:2px;">
+    СОПЕРНИК ОТМЕНИЛ МАТЧ
+  </h2>
+
+  <p style="color:#aaa;">
+    Матч был отменён другим игроком.
+  </p>
+
+  <button
+    onclick="returnToMainMenu()"
+    style="width:100%; max-width:300px; margin-top:20px; padding:15px;">
+    ВЕРНУТЬСЯ В ГЛАВНОЕ МЕНЮ
+  </button>
 </section>
 
 <!-- ФОНОВАЯ МУЗЫКА SHAKAL BATTLE -->
