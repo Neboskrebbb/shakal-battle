@@ -1459,6 +1459,44 @@ function returnToMainMenu() {
 }
 
 
+async function openCase(caseType, button) {
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ОТКРЫВАЕМ...";
+
+  try {
+    const response = await fetch("/api/cases/open", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Не удалось открыть кейс");
+    }
+
+    if (!result.character) {
+      throw new Error("Персонаж не получен");
+    }
+
+    await loadPlayer();
+    startRoulette(result.character);
+
+  } catch (error) {
+    alert(error.message);
+    console.error("Ошибка бесплатного кейса:", error);
+
+    button.disabled = false;
+    button.textContent = "БЕСПЛАТНО";
+  }
+}
+
+  
 async function openPaidCase(button) {
   if (button.disabled) return;
 
