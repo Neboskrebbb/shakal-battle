@@ -2018,12 +2018,86 @@ async function openCollection() {
   }
 }
 
+let freeCaseRemainingSeconds = 0;
+let freeCaseTimerInterval = null;
+let freeCaseStatusInterval = null;
+
+function renderFreeCaseTimer() {
+  const timer = document.querySelector("#free-case-timer");
+  if (!timer) return;
+
+  if (freeCaseRemainingSeconds <= 0) {
+    timer.textContent = "ДОСТУПНО";
+    return;
+  }
+
+  const hours = Math.floor(freeCaseRemainingSeconds / 3600);
+  const minutes = Math.floor((freeCaseRemainingSeconds % 3600) / 60);
+  const seconds = freeCaseRemainingSeconds % 60;
+
+  timer.textContent =
+    `${String(hours).padStart(2, "0")}:` +
+    `${String(minutes).padStart(2, "0")}:` +
+    `${String(seconds).padStart(2, "0")}`;
+}
+
+async function loadFreeCaseStatus() {
+  try {
+    const response = await fetch("/api/cases/free-status", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось получить таймер");
+    }
+
+    const data = await response.json();
+
+    freeCaseRemainingSeconds = Math.max(
+      0,
+      Number(data.remaining_seconds) || 0
+    );
+
+    renderFreeCaseTimer();
+
+  } catch (error) {
+    console.error("Free case timer error:", error);
+  }
+}
+
+function startFreeCaseTimer() {
+  loadFreeCaseStatus();
+
+  if (freeCaseTimerInterval) {
+    clearInterval(freeCaseTimerInterval);
+  }
+
+  if (freeCaseStatusInterval) {
+    clearInterval(freeCaseStatusInterval);
+  }
+
+  freeCaseTimerInterval = setInterval(() => {
+    if (freeCaseRemainingSeconds > 0) {
+      freeCaseRemainingSeconds--;
+      renderFreeCaseTimer();
+    }
+  }, 1000);
+
+  freeCaseStatusInterval = setInterval(() => {
+    loadFreeCaseStatus();
+  }, 15000);
+}
+  
 function openCases() {
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
 
   const screen = document.querySelector("#cases-screen");
   screen.style.display = "block";
+  
+  startFreeCaseTimer();
 
   screen.classList.remove("pulse-screen");
   void screen.offsetWidth;
@@ -2540,7 +2614,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 
   <strong>COMMON</strong>
 
-  <small>Бесплатно раз в 72 часа</small>
+ <small id="free-case-timer">ЗАГРУЗКА...</small>
   <button onclick="openCase('common_free', this)">
     БЕСПЛАТНО
   </button>
