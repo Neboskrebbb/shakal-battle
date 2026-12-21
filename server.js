@@ -1316,6 +1316,26 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
 });
 
 
-app.listen(PORT, "0.0.0.0", () => {
+app.listen(PORT, "0.0.0.0", async () => {
   console.log(`SHAKAL BATTLE server started on port ${PORT}`);
+
+  try {
+    const response = await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/getWebhookInfo`
+    );
+
+    const data = await response.json();
+
+    if (data.ok) {
+      console.log("TELEGRAM WEBHOOK CHECK:", {
+        url: data.result.url || "NOT SET",
+        pending_updates: data.result.pending_update_count,
+        last_error: data.result.last_error_message || null
+      });
+    } else {
+      console.log("Telegram API error:", data.description);
+    }
+  } catch (error) {
+    console.error("Webhook check failed:", error.message);
+  }
 });
