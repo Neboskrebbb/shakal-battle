@@ -2196,6 +2196,58 @@ screen.classList.add("pulse-screen");
   }
 }
 
+// ОТКРЫТИЕ РЕЙТИНГА
+async function openRating() {
+  document.querySelector("main").style.display = "none";
+  document.querySelector("#admin-panel").style.display = "none";
+  document.querySelector("#collection").style.display = "none";
+  document.querySelector("#cases-screen").style.display = "none";
+  document.querySelector("#exchange-screen").style.display = "none";
+
+  const screen = document.querySelector("#rating-screen");
+  screen.style.display = "block";
+
+  screen.classList.remove("pulse-screen");
+  void screen.offsetWidth;
+  screen.classList.add("pulse-screen");
+
+  document.querySelector("#rating-my-place").innerHTML =
+    "ЗАГРУЗКА ТВОЕГО МЕСТА...";
+
+  document.querySelector("#rating-list").innerHTML =
+    "ЗАГРУЗКА РЕЙТИНГА...";
+
+  try {
+    const response = await fetch("/api/rating", {
+      headers: {
+        "x-telegram-init-data": tg.initData
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error("Не удалось загрузить рейтинг");
+    }
+
+    const data = await response.json();
+
+    // Отображение рейтинга подключим следующим шагом.
+    console.log("Данные рейтинга:", data);
+
+  } catch (error) {
+    console.error("Ошибка загрузки рейтинга:", error);
+
+    document.querySelector("#rating-list").textContent =
+      error.message;
+  }
+}
+
+// ЗАКРЫТИЕ РЕЙТИНГА
+function closeRating() {
+  document.querySelector("#rating-screen").style.display = "none";
+  document.querySelector("main").style.display = "block";
+  checkAdmin();
+}
+  
 //// ВЫБОР КАРТЫ ДЛЯ ОБМЕНА
 function selectExchangeCard(inventoryId) {
   selectedExchangeCard = exchangeCards.find(
@@ -2600,7 +2652,7 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
   <button onclick="openCollection()">КОЛЛЕКЦИЯ</button>
     <button onclick="openExchange()">ОБМЕН КАРТ</button>
   <button onclick="alert('Магазин скоро появится!')">МАГАЗИН</button>
-  <button onclick="alert('Рейтинг скоро появится!')">РЕЙТИНГ</button>
+ <button onclick="openRating()">РЕЙТИНГ</button>
 </nav>
 
 <div class="section-title">⚔️ СРАЖЕНИЯ</div>
@@ -2737,6 +2789,56 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     ЗАГРУЗКА...
   </div>
 </section>
+
+<!-- ЭКРАН РЕЙТИНГА -->
+<section id="rating-screen" style="
+  display:none;
+  padding:18px;
+  min-height:80vh;
+  color:white;
+  background:linear-gradient(180deg, #241311, #090909);
+">
+
+  <h2 style="
+    text-align:center;
+    color:#e33b2e;
+    letter-spacing:3px;
+    margin-bottom:20px;
+  ">
+    🏆 РЕЙТИНГ ИГРОКОВ
+  </h2>
+
+  <button onclick="closeRating()" style="
+    display:block;
+    margin:0 auto 20px;
+    padding:12px 25px;
+    background:#292929;
+    color:white;
+    border:1px solid #e33b2e;
+    border-radius:8px;
+    font-weight:bold;
+  ">
+    НАЗАД
+  </button>
+
+  <div id="rating-my-place" style="
+    margin-bottom:20px;
+    padding:15px;
+    background:#25201f;
+    border:1px solid #e33b2e;
+    border-radius:10px;
+    text-align:center;
+  ">
+    ЗАГРУЗКА ТВОЕГО МЕСТА...
+  </div>
+
+  <div id="rating-list">
+    ЗАГРУЗКА РЕЙТИНГА...
+  </div>
+
+</section>
+<!-- КОНЕЦ ЭКРАНА РЕЙТИНГА -->
+  
 <section id="exchange-history-screen" style="display:none; padding:18px;">
   <h2 style="color:#e33b2e; text-align:center;">ИСТОРИЯ ОБМЕНОВ</h2>
   <div id="exchange-history-list">ЗАГРУЗКА...</div>
