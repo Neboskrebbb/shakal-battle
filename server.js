@@ -2329,35 +2329,36 @@ if (payment) {
 }
 
 
-  // ===============================
-  // 3. КОМАНДА /START
-  // ===============================
+// ===============================
+// 3. КОМАНДА /START
+// ===============================
 
-  if (message?.text) {
-    const command = message.text.trim().split(/\s+/)[0].split("@")[0];
+if (message?.text) {
+  const command = message.text.trim().split(/\s+/)[0].split("@")[0];
 
-    if (command === "/start") {
-      try {
-        await fetch(
-          `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              chat_id: message.chat.id,
-              text:
-                "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
-                "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
-            })
-          }
-        );
-      } catch (error) {
-        console.error("Telegram start error:", error.message);
-      }
+  if (command === "/start") {
+    try {
+      await fetch(
+        `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            chat_id: message.chat.id,
+            photo: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797954045/%D0%A8%D0%B0%D0%BA%D0%B0%D0%BB_%D0%91%D0%B0%D1%82%D1%82%D0%BB__%D0%94%D0%BE%D0%B1%D1%80%D0%BE_%D0%BF%D0%BE%D0%B6%D0%B0%D0%BB%D0%BE%D0%B2%D0%B0%D1%82%D1%8C.png",
+            caption:
+              "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
+              "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
+          })
+        }
+      );
+    } catch (error) {
+      console.error("Telegram start error:", error.message);
     }
   }
+}
 
   return res.sendStatus(200);
 });
