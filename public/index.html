@@ -460,6 +460,124 @@
   animation: winnerGlow 1.8s ease-in-out infinite;
 }
 
+    /* АНИМАЦИЯ ОТКРЫТИЯ КЕЙСА */
+
+#case-opening-screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: radial-gradient(circle, #24100e 0%, #050505 75%);
+  color: white;
+  padding: 20px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#case-opening-title {
+  color: #ff4938;
+  text-align: center;
+  letter-spacing: 3px;
+  font-size: 25px;
+  text-shadow: 0 0 12px #e33b2e;
+}
+
+#case-opening-animation {
+  width: 280px;
+  max-width: 80vw;
+  height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-radius: 50%;
+}
+
+#case-opening-animation.shaking {
+  animation: caseShakeLight 0.25s infinite;
+}
+
+#case-opening-animation.shaking.medium {
+  animation: caseShakeMedium 0.18s infinite;
+}
+
+#case-opening-animation.shaking.strong {
+  animation: caseShakeStrong 0.10s infinite;
+}
+
+#case-opening-animation.shaking #case-opening-image {
+  animation: caseGlow 3s ease-in forwards;
+}
+
+#case-opening-animation.opened {
+  animation: caseFlash 0.7s ease-out;
+}
+
+#case-opening-status {
+  color: #ffb52e;
+  font-weight: bold;
+  letter-spacing: 3px;
+  text-align: center;
+  text-shadow: 0 0 12px #ff8c24;
+}
+
+    @keyframes caseShakeLight {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-2px, 1px) rotate(-0.5deg); }
+  75% { transform: translate(2px, -1px) rotate(0.5deg); }
+}
+
+@keyframes caseShakeMedium {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-4px, 2px) rotate(-1deg); }
+  50% { transform: translate(4px, -2px) rotate(1deg); }
+  75% { transform: translate(-4px, -2px) rotate(-1deg); }
+}
+
+@keyframes caseShakeStrong {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-7px, 4px) rotate(-2deg); }
+  50% { transform: translate(7px, -4px) rotate(2deg); }
+  75% { transform: translate(-7px, -4px) rotate(-2deg); }
+}
+
+@keyframes caseShake {
+  0% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-3px, 2px) rotate(-1deg); }
+  40% { transform: translate(3px, -2px) rotate(1deg); }
+  60% { transform: translate(-4px, -1px) rotate(-1.5deg); }
+  80% { transform: translate(4px, 2px) rotate(1.5deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+
+@keyframes caseGlow {
+  from {
+    filter: drop-shadow(0 0 8px rgba(220, 45, 30, 0.4));
+  }
+  to {
+    filter:
+      drop-shadow(0 0 18px #e33b2e)
+      drop-shadow(0 0 35px #ff5a24);
+  }
+}
+
+@keyframes caseFlash {
+  0% {
+    transform: scale(0.7);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.15);
+    filter: brightness(2.5);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
 @keyframes winnerGlow {
   0%, 100% {
     border-color: #a95716;
@@ -1886,7 +2004,88 @@ function returnToMainMenu() {
   checkAdmin();
 }
 
+// АНИМАЦИЯ ОТКРЫТИЯ КЕЙСА
+async function playCaseOpeningAnimation(caseType) {
+  const cases = {
+    common: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629311/common_open.png"
+    },
+    common_free: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629262/common_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629311/common_open.png"
+    },
+    rare: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629277/rare_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629319/rare_open.png"
+    },
+    epic: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629270/epic_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629328/epic_open.png"
+    },
+    legendary: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629294/legendary_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629341/legendary_open.png"
+    },
+    random: {
+      closed: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629301/random_case.png",
+      opened: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797629348/random_open.png"
+    }
+  };
 
+  const selectedCase = cases[caseType];
+
+  if (!selectedCase) {
+    throw new Error("Неизвестный тип кейса");
+  }
+
+  const screen = document.querySelector("#case-opening-screen");
+  const animation = document.querySelector("#case-opening-animation");
+  const image = document.querySelector("#case-opening-image");
+  const title = document.querySelector("#case-opening-title");
+  const status = document.querySelector("#case-opening-status");
+
+  image.src = selectedCase.closed;
+
+  title.textContent = "ОТКРЫВАЕМ КЕЙС...";
+  status.textContent = "ПРИГОТОВЬСЯ...";
+
+  animation.classList.remove("shaking", "opened");
+
+  screen.style.display = "flex";
+
+  void animation.offsetWidth;
+
+  animation.classList.add("shaking");
+status.textContent = "КЕЙС ЗАРЯЖАЕТСЯ...";
+
+// СЛАБАЯ ТРЯСКА — 1 СЕКУНДА
+await new Promise(resolve => setTimeout(resolve, 1000));
+
+// СРЕДНЯЯ ТРЯСКА — 1 СЕКУНДА
+animation.classList.add("medium");
+await new Promise(resolve => setTimeout(resolve, 1000));
+
+// СИЛЬНАЯ ТРЯСКА — 1 СЕКУНДА
+animation.classList.add("strong");
+await new Promise(resolve => setTimeout(resolve, 1000));
+
+  // ОТКРЫТИЕ КЕЙСА
+ animation.classList.remove("shaking", "medium", "strong");
+  image.src = selectedCase.opened;
+
+  title.textContent = "КЕЙС ОТКРЫТ!";
+  status.textContent = "ПОЛУЧАЕМ ТВОЙ ВЫИГРЫШ...";
+
+  animation.classList.add("opened");
+
+  // ПОКАЗ ОТКРЫТОГО КЕЙСА — 2 СЕКУНДЫ
+  await new Promise(resolve => setTimeout(resolve, 2000));
+
+  screen.style.display = "none";
+  animation.classList.remove("opened");
+}
+  
 async function openCase(caseType, button) {
   if (button.disabled) return;
 
@@ -1913,7 +2112,10 @@ async function openCase(caseType, button) {
     }
 
     await loadPlayer();
-    startRoulette(result.character);
+
+await playCaseOpeningAnimation(caseType);
+
+startRoulette(result.character);
 
   } catch (error) {
     alert(error.message);
@@ -1954,8 +2156,11 @@ async function openPaidCase(button, caseType = "common", price = 15) {
       }
 
       await loadPlayer();
-      startRoulette(adminResult.character);
-      return;
+
+await playCaseOpeningAnimation(caseType);
+
+startRoulette(adminResult.character);
+return;
     }
 
     // Если это не администратор — продолжаем обычную оплату
@@ -2046,8 +2251,11 @@ async function openPaidCase(button, caseType = "common", price = 15) {
       );
     }
 
-    await loadPlayer();
-    startRoulette(paidCharacter);
+   await loadPlayer();
+
+await playCaseOpeningAnimation(caseType);
+
+startRoulette(paidCharacter);
 
   } catch (error) {
     alert(error.message);
@@ -2088,9 +2296,11 @@ async function openRandomCase(button) {
       throw new Error("Персонаж не получен");
     }
 
-    await loadPlayer();
-    startRoulette(result.character, "all");
+   await loadPlayer();
 
+await playCaseOpeningAnimation("random");
+
+startRoulette(result.character, "all");
   } catch (error) {
     alert(error.message);
     console.error("Ошибка RANDOM кейса:", error);
@@ -3773,6 +3983,17 @@ nav.bottom button:nth-child(5) {
 
 </section>
 
+<!-- АНИМАЦИЯ ОТКРЫТИЯ КЕЙСА -->
+<section id="case-opening-screen" style="display:none;">
+  <h2 id="case-opening-title">ОТКРЫВАЕМ КЕЙС...</h2>
+
+  <div id="case-opening-animation">
+    <img id="case-opening-image" src="" alt="Кейс">
+  </div>
+
+  <p id="case-opening-status">ПРИГОТОВЬСЯ...</p>
+</section>
+  
   <!-- РУЛЕТКА ОТКРЫТИЯ КЕЙСА -->
 <section id="roulette-screen">
   <h2>🎁 ТВОЙ ВЫИГРЫШ</h2>
