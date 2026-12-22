@@ -2348,9 +2348,11 @@ if (message?.text) {
           body: JSON.stringify({
             chat_id: message.chat.id,
             photo: "https://res.cloudinary.com/ixnxtdpe/image/upload/v1797954045/%D0%A8%D0%B0%D0%BA%D0%B0%D0%BB_%D0%91%D0%B0%D1%82%D1%82%D0%BB__%D0%94%D0%BE%D0%B1%D1%80%D0%BE_%D0%BF%D0%BE%D0%B6%D0%B0%D0%BB%D0%BE%D0%B2%D0%B0%D1%82%D1%8C.png",
-            caption:
-              "🐺 ДОБРО ПОЖАЛОВАТЬ В SHAKAL BATTLE!\n\n" +
-              "Собирай персонажей, открывай кейсы и сражайся с другими игроками!"
+           caption:
+  "🐺 SHAKAL BATTLE — уличная коллекционная PvP-игра.\n\n" +
+  "Открывай кейсы, собирай карточки знакомых персонажей, " +
+  "повышай свою коллекцию и сражайся с другими игроками.\n\n" +
+  "Побеждай, получай XP и забирай карты соперников!"
           })
         }
       );
