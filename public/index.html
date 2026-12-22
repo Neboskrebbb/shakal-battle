@@ -2316,11 +2316,15 @@ startRoulette(result.character, "all");
     button.textContent = "ОТКРЫТЬ ЗА 100 XP";
   }
 }
-  
+
+ 
+ 
+ let rouletteTickFrame = null; 
 let rouletteButton = null;
 let exchangeCards = [];
   
 let selectedExchangeCard = null;
+
 
 
 async function startRoulette(winner, rouletteRarity = winner.rarity) {
@@ -2333,8 +2337,12 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     '.case-card button[disabled]'
   );
 
+  if (rouletteTickFrame !== null) {
+    cancelAnimationFrame(rouletteTickFrame);
+    rouletteTickFrame = null;
+  }
+
   try {
-    // Загружаем персонажей только нужной редкости
     const response = await fetch(
       `/api/cases/roulette-characters?rarity=${encodeURIComponent(rouletteRarity)}`,
       {
@@ -2363,6 +2371,7 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
 
     const winnerIndex = 35;
     const totalCards = 45;
+    const cardWidth = 153;
 
     track.style.transition = "none";
     track.style.transform = "translateX(0)";
@@ -2390,9 +2399,50 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     screen.style.display = "flex";
 
     const windowElement = document.querySelector(".roulette-window");
-    const cardWidth = 153;
+    const windowWidth = windowElement.clientWidth;
     const winnerPosition = winnerIndex * cardWidth;
-    const offset = windowElement.clientWidth / 2 - winnerPosition - 72.5;
+    const offset = windowWidth / 2 - winnerPosition - 72.5;
+
+    const tickSound = new Audio(
+      "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797948169/caseruletkick.mp3"
+    );
+
+    tickSound.preload = "auto";
+    tickSound.volume = 0.65;
+
+    let lastPassedCard = Math.floor(windowWidth / 2 / cardWidth);
+
+    function playRouletteTicks() {
+      const transform = getComputedStyle(track).transform;
+
+      let currentX = 0;
+
+      if (transform && transform !== "none") {
+        const match = transform.match(/matrix(3d)?\((.+)\)/);
+
+        if (match) {
+          const values = match[2].split(",").map(Number);
+          currentX = match[1] === "3d" ? values[12] : values[4];
+        }
+      }
+
+      const passedCard = Math.floor(
+        (windowWidth / 2 - currentX) / cardWidth
+      );
+
+      while (passedCard > lastPassedCard) {
+        lastPassedCard++;
+
+        const sound = tickSound.cloneNode();
+        sound.volume = tickSound.volume;
+
+        sound.play().catch(error => {
+          console.log("Звук рулетки не воспроизведён:", error);
+        });
+      }
+
+      rouletteTickFrame = requestAnimationFrame(playRouletteTicks);
+    }
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -2400,11 +2450,18 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
           "transform 6s cubic-bezier(0.12, 0.75, 0.15, 1)";
 
         track.style.transform = `translateX(${offset}px)`;
+
+        playRouletteTicks();
       });
     });
 
     track.addEventListener("transitionend", function animationFinished() {
       track.removeEventListener("transitionend", animationFinished);
+
+      if (rouletteTickFrame !== null) {
+        cancelAnimationFrame(rouletteTickFrame);
+        rouletteTickFrame = null;
+      }
 
       winnerBox.innerHTML = `
         <img src="${winner.image_url || ""}">
@@ -2422,6 +2479,11 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     });
 
   } catch (error) {
+    if (rouletteTickFrame !== null) {
+      cancelAnimationFrame(rouletteTickFrame);
+      rouletteTickFrame = null;
+    }
+
     console.error("Ошибка рулетки:", error);
     alert(error.message);
 
@@ -2433,8 +2495,13 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
 }
 
 
+
 function closeRoulette() {
   document.querySelector("#roulette-screen").style.display = "none";
+  if (rouletteTickFrame !== null) {
+  cancelAnimationFrame(rouletteTickFrame);
+  rouletteTickFrame = null;
+}
   document.querySelector("#roulette-track").innerHTML = "";
   document.querySelector("#roulette-result").style.display = "none";
 
