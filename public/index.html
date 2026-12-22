@@ -1045,6 +1045,10 @@ async function openBattleSelection(matchId) {
   document.querySelector("#cases-screen").style.display = "none";
   document.querySelector("#battle-confirm-button").style.display = "none";
 
+  const confirmButton = document.querySelector("#battle-confirm-button");
+confirmButton.disabled = false;
+confirmButton.textContent = "ПОДТВЕРДИТЬ БОЙЦА";
+
   await checkBattleStatus(false);
 
   if (
@@ -3192,18 +3196,25 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
   </p>
 
-  <div id="battle-characters-list"
-    style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
-  </div>
+<div id="battle-selected-info"
+  style="
+    display:none;
+    text-align:center;
+    margin:10px auto;
+    padding:10px;
+    max-width:220px;
+    background:#211b19;
+    border:1px solid #e33b2e;
+    border-radius:12px;
+  ">
+</div>
+  
 
-  <div id="battle-selected-info"
-    style="display:none;text-align:center;margin-top:20px;padding:15px;background:#211b19;border:1px solid #e33b2e;">
-  </div>
 
   <button id="battle-confirm-button"
     onclick="confirmBattleCharacter()"
     style="display:none;width:100%;margin-top:15px;padding:15px;background:#a51f19;color:white;border:1px solid #ff493b;font-weight:bold;">
-    ПОДТВЕРДИТЬ ВЫБОР
+    ПОДТВЕРДИТЬ БОЙЦА
   </button>
 
   <button id="cancel-battle-button"
