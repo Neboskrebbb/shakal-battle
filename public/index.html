@@ -2054,12 +2054,22 @@ async function playCaseOpeningAnimation(caseType) {
 
   image.src = selectedCase.closed;
 
-  title.textContent = "ОТКРЫВАЕМ КЕЙС...";
-  status.textContent = "ПРИГОТОВЬСЯ...";
+title.textContent = "ОТКРЫВАЕМ КЕЙС...";
+status.textContent = "ПРИГОТОВЬСЯ...";
 
-  animation.classList.remove("shaking", "opened");
+animation.classList.remove("shaking", "opened");
 
-  screen.style.display = "flex";
+screen.style.display = "flex";
+
+// ЗВУК ПОЯВЛЕНИЯ ЗАКРЫТОГО КЕЙСА
+const caseOpeningSound = new Audio(
+  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797951848/zvukotkritiyacase.mp3"
+);
+
+caseOpeningSound.volume = 0.8;
+caseOpeningSound.play().catch(error => {
+  console.log("Не удалось воспроизвести звук кейса:", error);
+});
 
   void animation.offsetWidth;
 
