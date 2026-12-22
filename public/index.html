@@ -3862,4 +3862,27 @@ nav.bottom button:nth-child(5) {
     }
   });
 })();
+
+// ЗВУК НАЖАТИЯ КНОПОК
+const buttonTapSound = new Audio(
+  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797945102/tap_button.mp3"
+);
+
+buttonTapSound.volume = 0.45;
+
+document.addEventListener("pointerdown", function(event) {
+  const button = event.target.closest("button");
+
+  if (!button || button.disabled) return;
+
+  const sound = buttonTapSound.cloneNode();
+  sound.volume = buttonTapSound.volume;
+
+  sound.play().catch(error => {
+    console.log("Звук нажатия не воспроизведён:", error);
+  });
+});
+
 </script>
+
+
