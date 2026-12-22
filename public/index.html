@@ -3191,19 +3191,17 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     </div>
   </div>
 
-  <p id="battle-selection-status" style="text-align:center;">
-    ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
-  </p>
+ 
+<p id="battle-selection-status" style="text-align:center;">
+  ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
+</p>
 
-  <div id="battle-characters-list"
-  style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:15px;">
-</div>
-
+<!-- ВЫБРАННЫЙ БОЕЦ -->
 <div id="battle-selected-info"
   style="
     display:none;
     text-align:center;
-    margin:10px auto;
+    margin:12px auto;
     padding:10px;
     max-width:220px;
     background:#211b19;
@@ -3211,15 +3209,30 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     border-radius:12px;
   ">
 </div>
+
+<!-- ПОДТВЕРЖДЕНИЕ -->
+<button id="battle-confirm-button"
+  onclick="confirmBattleCharacter()"
+  style="
+    display:none;
+    width:100%;
+    max-width:320px;
+    margin:10px auto 18px;
+    padding:15px;
+    background:#a51f19;
+    color:white;
+    border:1px solid #ff493b;
+    font-weight:bold;
+  ">
+  ПОДТВЕРДИТЬ БОЙЦА
+</button>
+
+<!-- СПИСОК ПЕРСОНАЖЕЙ -->
+<div id="battle-characters-list"
+  style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:15px;">
+</div>
+
   
-
-
-  <button id="battle-confirm-button"
-    onclick="confirmBattleCharacter()"
-    style="display:none;width:100%;margin-top:15px;padding:15px;background:#a51f19;color:white;border:1px solid #ff493b;font-weight:bold;">
-    ПОДТВЕРДИТЬ БОЙЦА
-  </button>
-
   <button id="cancel-battle-button"
     onclick="cancelCurrentMatch()"
     style="width:100%;margin-top:15px;padding:14px;background:#555;border:1px solid #888;">
