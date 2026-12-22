@@ -1146,6 +1146,10 @@ function selectBattleCharacter(inventoryId) {
   
 
 // ПОДТВЕРЖДЕНИЕ ВЫБОРА БОЙЦА
+
+// ПОДТВЕРЖДЕНИЕ ВЫБОРА БОЙЦА
+
+// ПОДТВЕРЖДЕНИЕ ВЫБОРА БОЙЦА
 async function confirmBattleCharacter() {
   if (!selectedBattleCharacter || !currentMatchId) {
     alert("Сначала выбери персонажа");
@@ -1154,12 +1158,15 @@ async function confirmBattleCharacter() {
 
   const button = document.querySelector("#battle-confirm-button");
   const status = document.querySelector("#battle-selection-status");
-  // ОТОБРАЖЕНИЕ ПРОФИЛЯ СОПЕРНИКА
 
+  if (button.disabled) return;
 
   button.disabled = true;
   button.textContent = "ОТПРАВЛЯЕМ...";
   status.textContent = "СОХРАНЯЕМ ТВОЙ ВЫБОР...";
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
     const response = await fetch(
@@ -1172,7 +1179,8 @@ async function confirmBattleCharacter() {
         },
         body: JSON.stringify({
           inventory_id: selectedBattleCharacter.inventory_id
-        })
+        }),
+        signal: controller.signal
       }
     );
 
@@ -1183,20 +1191,31 @@ async function confirmBattleCharacter() {
     }
 
     button.style.display = "none";
-status.textContent =
-  "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
 
-clearInterval(battleStatusTimer);
-checkBattleStatus();
-battleStatusTimer = setInterval(checkBattleStatus, 2000);
+    status.textContent =
+      "⚔️ БОЕЦ ВЫБРАН! ОЖИДАЕМ ВЫБОР СОПЕРНИКА...";
+
+    clearInterval(battleStatusTimer);
+    await checkBattleStatus();
+    battleStatusTimer = setInterval(checkBattleStatus, 2000);
 
   } catch (error) {
-    alert(error.message);
+    if (error.name === "AbortError") {
+      alert("Сервер долго не отвечает. Проверь статус матча перед повторной отправкой.");
+      status.textContent = "НЕ УДАЛОСЬ ПОДТВЕРДИТЬ ВЫБОР. ПРОВЕРЬ МАТЧ.";
+    } else {
+      alert(error.message);
+      status.textContent = "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
+    }
+
     button.disabled = false;
-    button.textContent = "ВЫБРАТЬ ЭТОГО БОЙЦА";
-    status.textContent = "ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ";
+    button.textContent = "ПОДТВЕРДИТЬ БОЙЦА";
+
+  } finally {
+    clearTimeout(timeout);
   }
 }
+
 
   // ПРОВЕРКА ВЫБОРА СОПЕРНИКА
 
