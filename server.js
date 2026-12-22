@@ -1700,6 +1700,11 @@ p2.photo_url AS player2_photo_url,
 
 // Выбор персонажа для матча
 app.post("/api/matches/:matchId/select", requireTelegram, async (req, res) => {
+    console.log("🎯 SELECT REQUEST:", {
+    matchId: req.params.matchId,
+    telegramId: String(req.telegramUser.id),
+    inventoryId: req.body.inventory_id
+  });
   if (!pool) {
     return res.status(500).json({
       error: "Database is not configured"
