@@ -867,11 +867,15 @@ if (
 
 
 let matchmakingTimer = null;
-  let battleStatusTimer = null;
-  let currentMatchId = null;
+let battleStatusTimer = null;
+let currentMatchId = null;
 let battleCharacters = [];
 let selectedBattleCharacter = null;
 let matchmakingActive = false;
+
+// СИНХРОНИЗАЦИЯ АНИМАЦИИ БОЯ
+let battleAnimationTimer = null;
+let battleAnimationStartedForMatch = null;
 
 // Начать поиск соперника
 
@@ -1242,7 +1246,10 @@ async function checkBattleStatus(updateWaitingStatus = true) {
     // МАТЧ ОТМЕНЁН
     if (result.status === "cancelled") {
       clearInterval(battleStatusTimer);
+      clearInterval(battleAnimationTimer);
+
       battleStatusTimer = null;
+      battleAnimationTimer = null;
 
       const cancelledBy = String(result.cancelled_by);
 
@@ -1305,21 +1312,43 @@ async function checkBattleStatus(updateWaitingStatus = true) {
 
     opponentInfo.style.display = "block";
 
+    // ОБА БОЙЦА ВЫБРАНЫ
     if (result.status === "active") {
-      clearInterval(battleStatusTimer);
-      battleStatusTimer = null;
-
       status.textContent = "⚔️ ОБА БОЙЦА ВЫБРАНЫ!";
 
-      openBattleScreen(result);
+      // Открываем арену только один раз
+      if (
+        document.querySelector("#battle-screen").style.display !== "block"
+      ) {
+        openBattleScreen(result);
+      }
+
+      // ВАЖНО: таймер продолжает работать
       return;
     }
 
+    // БОЙ ЗАВЕРШЁН НА СЕРВЕРЕ
     if (result.status === "finished") {
       clearInterval(battleStatusTimer);
       battleStatusTimer = null;
 
-      openBattleScreen(result);
+      // Открываем арену, если игрок ещё находится на другом экране
+      if (
+        document.querySelector("#battle-screen").style.display !== "block"
+      ) {
+        openBattleScreen(result);
+      }
+
+      // Получаем сохранённый сервером результат
+      const battle = result.battle_result || result.result;
+
+      if (battle) {
+        // Запускаем анимацию автоматически
+        await playBattleAnimation(battle);
+      } else {
+        console.error("Сервер не вернул результат боя:", result);
+      }
+
       return;
     }
 
@@ -1332,7 +1361,6 @@ async function checkBattleStatus(updateWaitingStatus = true) {
     console.error("Ошибка проверки матча:", error);
   }
 }
-
 
 
 // ОТКРЫТИЕ ЭКРАНА БОЯ
@@ -1398,7 +1426,6 @@ async function cancelCurrentMatch() {
 
 
 function openBattleScreen(match) {
-  // Скрываем остальные экраны
   document.querySelector("main").style.display = "none";
   document.querySelector("#admin-panel").style.display = "none";
   document.querySelector("#cases-screen").style.display = "none";
@@ -1407,10 +1434,8 @@ function openBattleScreen(match) {
   document.querySelector("#exchange-history-screen").style.display = "none";
   document.querySelector("#battle-selection-screen").style.display = "none";
 
-  // Показываем арену
   document.querySelector("#battle-screen").style.display = "block";
 
-  // Информация о первом бойце
   document.querySelector("#battle-player1-name").textContent =
     match.player1_character_name || "ИГРОК 1";
 
@@ -1420,7 +1445,6 @@ function openBattleScreen(match) {
   document.querySelector("#battle-player1-power").textContent =
     "СИЛА: " + (match.player1_character_power ?? "—");
 
-  // Информация о втором бойце
   document.querySelector("#battle-player2-name").textContent =
     match.player2_character_name || "ИГРОК 2";
 
@@ -1430,40 +1454,30 @@ function openBattleScreen(match) {
   document.querySelector("#battle-player2-power").textContent =
     "СИЛА: " + (match.player2_character_power ?? "—");
 
-
-  // АНИМАЦИЯ ПОЯВЛЕНИЯ БОЙЦОВ
   const fighter1 = document.querySelector("#battle-player1");
   const fighter2 = document.querySelector("#battle-player2");
 
-// СБРОС ЭФФЕКТОВ ПРЕДЫДУЩЕГО БОЯ
-fighter1.classList.remove(
-  "winner",
-  "defeated",
-  "hit",
-  "attack-left",
-  "attack-right"
-);
+  fighter1.classList.remove(
+    "winner", "defeated", "hit",
+    "attack-left", "attack-right"
+  );
 
-fighter2.classList.remove(
-  "winner",
-  "defeated",
-  "hit",
-  "attack-left",
-  "attack-right"
-);
+  fighter2.classList.remove(
+    "winner", "defeated", "hit",
+    "attack-left", "attack-right"
+  );
 
-document.querySelector("#battle-player1-health").style.width = "100%";
-document.querySelector("#battle-player2-health").style.width = "100%";
+  document.querySelector("#battle-player1-health").style.width = "100%";
+  document.querySelector("#battle-player2-health").style.width = "100%";
 
-document.querySelector("#battle-screen").classList.remove(
-  "battle-shake",
-  "battle-flash"
-);
+  document.querySelector("#battle-screen").classList.remove(
+    "battle-shake", "battle-flash"
+  );
 
-document.querySelectorAll("#battle-screen .damage-number").forEach(
-  damage => damage.remove()
-);
-  
+  document.querySelectorAll("#battle-screen .damage-number").forEach(
+    damage => damage.remove()
+  );
+
   fighter1.classList.remove("fighter-enter-left");
   fighter2.classList.remove("fighter-enter-right");
 
@@ -1472,99 +1486,35 @@ document.querySelectorAll("#battle-screen .damage-number").forEach(
   fighter1.classList.add("fighter-enter-left");
   fighter2.classList.add("fighter-enter-right");
 
-  
-  // Подготовка арены
   document.querySelector("#battle-arena-status").textContent =
     match.status === "finished"
-      ? "БОЙ УЖЕ ЗАВЕРШЁН"
+      ? "⚔️ ПОДГОТОВКА РЕЗУЛЬТАТА..."
       : "⚔️ БОЙЦЫ ГОТОВЫ!";
 
   document.querySelector("#battle-fight-text").textContent = "";
-
   document.querySelector("#battle-result-panel").style.display = "none";
 
- // Если матч уже завершён, показываем сохранённый результат
-if (match.status === "finished" && match.battle_result) {
-  const battle = match.battle_result;
-  const me = String(tg.initDataUnsafe.user.id);
+  const startButton = document.querySelector("#battle-start-button");
 
-  const winnerId = battle.winner_id == null
-    ? null
-    : String(battle.winner_id);
-
-  let title;
-
-  if (battle.result === "draw") {
-    title = "🤝 НИЧЬЯ!";
-
-    fighter1.classList.add("defeated");
-    fighter2.classList.add("defeated");
-
-    document.querySelector("#battle-player1-health").style.width = "0%";
-    document.querySelector("#battle-player2-health").style.width = "0%";
-
-  } else if (
-    winnerId === String(battle.player1.telegram_id)
-  ) {
-    title = winnerId === me
-      ? "🏆 ТЫ ПОБЕДИЛ!"
-      : "💀 ТЫ ПРОИГРАЛ!";
-
-    fighter1.classList.add("winner");
-    fighter2.classList.add("defeated");
-
-    document.querySelector("#battle-player1-health").style.width = "28%";
-    document.querySelector("#battle-player2-health").style.width = "0%";
-
+  if (match.status === "active") {
+    startButton.style.display = "block";
+    startButton.disabled = false;
+    startButton.textContent = "НАЧАТЬ БОЙ";
   } else {
-    title = winnerId === me
-      ? "🏆 ТЫ ПОБЕДИЛ!"
-      : "💀 ТЫ ПРОИГРАЛ!";
-
-    fighter2.classList.add("winner");
-    fighter1.classList.add("defeated");
-
-    document.querySelector("#battle-player1-health").style.width = "0%";
-    document.querySelector("#battle-player2-health").style.width = "28%";
+    startButton.style.display = "none";
   }
-
-  document.querySelector("#battle-result-title").textContent = title;
-
-  document.querySelector("#battle-result-description").textContent =
-    `Игрок 1: ${battle.player1.final_power} силы · ` +
-    `Игрок 2: ${battle.player2.final_power} силы`;
-
-  const myPlayer =
-    String(battle.player1.telegram_id) === me
-      ? battle.player1
-      : battle.player2;
-
-  document.querySelector("#battle-result-xp").textContent =
-    `ТВОЯ НАГРАДА: +${myPlayer.xp_received} XP`;
-
-  document.querySelector("#battle-result-panel").style.display = "block";
-  document.querySelector("#battle-fight-text").textContent = "FIGHT OVER";
 }
-
-  // Показываем кнопку только когда оба бойца выбраны
-const startButton = document.querySelector("#battle-start-button");
-
-if (match.status === "active") {
-  startButton.style.display = "block";
-  startButton.disabled = false;
-  startButton.textContent = "НАЧАТЬ БОЙ";
-} else {
-  startButton.style.display = "none";
-}
-}
-
   // ЗАПУСК БОЯ
 
-async function startBattle() {
-  if (!currentMatchId) {
-    alert("Матч не найден");
+// ВОСПРОИЗВЕДЕНИЕ АНИМАЦИИ БОЯ
+async function playBattleAnimation(battle) {
+  if (!currentMatchId || !battle) return;
+
+  if (battleAnimationStartedForMatch === String(currentMatchId)) {
     return;
   }
+
+  battleAnimationStartedForMatch = String(currentMatchId);
 
   const button = document.querySelector("#battle-start-button");
   const status = document.querySelector("#battle-arena-status");
@@ -1580,17 +1530,14 @@ async function startBattle() {
   const health1 = document.querySelector("#battle-player1-health");
   const health2 = document.querySelector("#battle-player2-health");
 
-  if (button.disabled) return;
-
-  button.disabled = true;
-  button.textContent = "БОЙ ИДЁТ...";
-  resultPanel.style.display = "none";
+  const me = String(tg.initDataUnsafe.user.id);
 
   const sleep = ms =>
     new Promise(resolve => setTimeout(resolve, ms));
 
   function setHealth(element, value) {
-    element.style.width = Math.max(0, Math.min(100, value)) + "%";
+    element.style.width =
+      Math.max(0, Math.min(100, value)) + "%";
   }
 
   function showDamage(target, value) {
@@ -1643,20 +1590,138 @@ async function startBattle() {
 
     attacker.classList.remove("attack-left", "attack-right");
     defender.classList.remove("hit");
+
     screen.classList.remove("battle-shake", "battle-flash");
   }
 
   try {
+    button.disabled = true;
+    button.textContent = "БОЙ ИДЁТ...";
+
+    resultPanel.style.display = "none";
+
     setHealth(health1, 100);
     setHealth(health2, 100);
 
-    fighter1.classList.remove("defeated");
-    fighter2.classList.remove("defeated");
+    fighter1.classList.remove("winner", "defeated");
+    fighter2.classList.remove("winner", "defeated");
 
     status.textContent = "⚔️ БОЙ НАЧИНАЕТСЯ!";
     fightText.textContent = "";
 
-    // Получаем настоящий результат от сервера
+    // ОБРАТНЫЙ ОТСЧЁТ
+    for (const number of ["3", "2", "1", "FIGHT!"]) {
+      fightText.textContent = number;
+      await sleep(650);
+    }
+
+    status.textContent = "🔥 ИДЁТ СРАЖЕНИЕ!";
+
+    let attacks;
+
+    if (battle.result === "player1_win") {
+      attacks = [
+        [fighter1, fighter2, health2, 34],
+        [fighter2, fighter1, health1, 22],
+        [fighter1, fighter2, health2, 33],
+        [fighter2, fighter1, health1, 25],
+        [fighter1, fighter2, health2, 33],
+        [fighter2, fighter1, health1, 25]
+      ];
+
+    } else if (battle.result === "player2_win") {
+      attacks = [
+        [fighter2, fighter1, health1, 34],
+        [fighter1, fighter2, health2, 22],
+        [fighter2, fighter1, health1, 33],
+        [fighter1, fighter2, health2, 25],
+        [fighter2, fighter1, health1, 33],
+        [fighter1, fighter2, health2, 25]
+      ];
+
+    } else {
+      attacks = [
+        [fighter1, fighter2, health2, 34],
+        [fighter2, fighter1, health1, 34],
+        [fighter1, fighter2, health2, 33],
+        [fighter2, fighter1, health1, 33],
+        [fighter1, fighter2, health2, 33],
+        [fighter2, fighter1, health1, 33]
+      ];
+    }
+
+    for (const move of attacks) {
+      await attack(move[0], move[1], move[2], move[3]);
+    }
+
+    await sleep(400);
+
+    fighter1.classList.remove("winner", "defeated");
+    fighter2.classList.remove("winner", "defeated");
+
+    if (battle.result === "player1_win") {
+      fighter1.classList.add("winner");
+      fighter2.classList.add("defeated");
+
+      setHealth(health1, 28);
+      setHealth(health2, 0);
+
+    } else if (battle.result === "player2_win") {
+      fighter2.classList.add("winner");
+      fighter1.classList.add("defeated");
+
+      setHealth(health1, 0);
+      setHealth(health2, 28);
+
+    } else {
+      fighter1.classList.add("defeated");
+      fighter2.classList.add("defeated");
+
+      setHealth(health1, 0);
+      setHealth(health2, 0);
+    }
+
+    await sleep(900);
+
+    showBattleResult(
+      battle,
+      me,
+      button,
+      status,
+      fightText,
+      resultPanel
+    );
+
+    await loadPlayer();
+
+  } catch (error) {
+    console.error("Ошибка анимации боя:", error);
+
+    battleAnimationStartedForMatch = null;
+
+    button.disabled = false;
+    button.textContent = "НАЧАТЬ БОЙ";
+
+    status.textContent = "⚠️ ОШИБКА АНИМАЦИИ";
+  }
+}
+
+
+// ЗАПУСК БОЯ
+async function startBattle() {
+  if (!currentMatchId) {
+    alert("Матч не найден");
+    return;
+  }
+
+  const button = document.querySelector("#battle-start-button");
+
+  if (button.disabled) return;
+
+  button.disabled = true;
+  button.textContent = "ПОДГОТОВКА...";
+
+  try {
     const response = await fetch(
       `/api/matches/${currentMatchId}/fight`,
       {
@@ -1677,107 +1742,15 @@ async function startBattle() {
       ? data.result
       : data;
 
-    const me = String(tg.initDataUnsafe.user.id);
-
-    const winnerId = battle.winner_id == null
-      ? null
-      : String(battle.winner_id);
-
-    // Если матч уже был завершён — только показываем результат
-    if (data.already_finished) {
-      showBattleResult(battle, me, button, status, fightText, resultPanel);
-      await loadPlayer();
-      return;
-    }
-
-    // Обратный отсчёт
-    for (const number of ["3", "2", "1", "FIGHT!"]) {
-      fightText.textContent = number;
-      await sleep(650);
-    }
-
-    status.textContent = "🔥 ИДЁТ СРАЖЕНИЕ!";
-
-    let attacks;
-
-    if (battle.result === "player1_win") {
-      attacks = [
-        [fighter1, fighter2, health2, 34],
-        [fighter2, fighter1, health1, 22],
-        [fighter1, fighter2, health2, 33],
-        [fighter2, fighter1, health1, 25],
-        [fighter1, fighter2, health2, 33],
-        [fighter2, fighter1, health1, 25]
-      ];
-    } else if (battle.result === "player2_win") {
-      attacks = [
-        [fighter2, fighter1, health1, 34],
-        [fighter1, fighter2, health2, 22],
-        [fighter2, fighter1, health1, 33],
-        [fighter1, fighter2, health2, 25],
-        [fighter2, fighter1, health1, 33],
-        [fighter1, fighter2, health2, 25]
-      ];
-    } else {
-      attacks = [
-        [fighter1, fighter2, health2, 34],
-        [fighter2, fighter1, health1, 34],
-        [fighter1, fighter2, health2, 33],
-        [fighter2, fighter1, health1, 33],
-        [fighter1, fighter2, health2, 33],
-        [fighter2, fighter1, health1, 33]
-      ];
-    }
-
-    for (const move of attacks) {
-      await attack(move[0], move[1], move[2], move[3]);
-    }
-
-    await sleep(400);
-
-fighter1.classList.remove("winner", "defeated");
-fighter2.classList.remove("winner", "defeated");
-
-if (battle.result === "player1_win") {
-  fighter1.classList.add("winner");
-  fighter2.classList.add("defeated");
-
-  setHealth(health1, 28);
-  setHealth(health2, 0);
-
-} else if (battle.result === "player2_win") {
-  fighter2.classList.add("winner");
-  fighter1.classList.add("defeated");
-
-  setHealth(health1, 0);
-  setHealth(health2, 28);
-
-} else {
-  fighter1.classList.add("defeated");
-  fighter2.classList.add("defeated");
-
-  setHealth(health1, 0);
-  setHealth(health2, 0);
-}
-
-    await sleep(900);
-
-    showBattleResult(battle, me, button, status, fightText, resultPanel);
-
-    await loadPlayer();
+    await playBattleAnimation(battle);
 
   } catch (error) {
-    console.error("Ошибка боя:", error);
+    console.error("Ошибка запуска боя:", error);
+
     alert(error.message);
 
     button.disabled = false;
     button.textContent = "НАЧАТЬ БОЙ";
-
-    status.textContent = "⚠️ НЕ УДАЛОСЬ НАЧАТЬ БОЙ";
-    fightText.textContent = "";
-
-    setHealth(health1, 100);
-    setHealth(health2, 100);
   }
 }
 
@@ -1852,14 +1825,19 @@ async function loadPlayer() {
 }
 
   // ВОЗВРАТ В ГЛАВНОЕ МЕНЮ
+// ВОЗВРАТ В ГЛАВНОЕ МЕНЮ
 function returnToMainMenu() {
   clearInterval(battleStatusTimer);
   clearInterval(matchmakingTimer);
+  clearInterval(battleAnimationTimer);
 
   battleStatusTimer = null;
   matchmakingTimer = null;
+  battleAnimationTimer = null;
 
   currentMatchId = null;
+  battleAnimationStartedForMatch = null;
+
   selectedBattleCharacter = null;
   matchmakingActive = false;
 
