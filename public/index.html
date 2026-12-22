@@ -3191,6 +3191,26 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
     </div>
   </div>
 
+
+<button id="cancel-battle-button"
+  onclick="cancelCurrentMatch()"
+  style="
+    display:block;
+    width:100%;
+    max-width:220px;
+    margin:10px auto 18px;
+    padding:10px;
+    background:#38302e;
+    color:#ddd;
+    border:1px solid #777;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:bold;
+  ">
+  ✕ ОТМЕНИТЬ МАТЧ
+</button>
+
+  
  
 <p id="battle-selection-status" style="text-align:center;">
   ВЫБЕРИ ПЕРСОНАЖА ИЗ СВОЕЙ КОЛЛЕКЦИИ
@@ -3233,11 +3253,8 @@ document.addEventListener("DOMContentLoaded", checkAdmin);
 </div>
 
   
-  <button id="cancel-battle-button"
-    onclick="cancelCurrentMatch()"
-    style="width:100%;margin-top:15px;padding:14px;background:#555;border:1px solid #888;">
-    ОТМЕНИТЬ МАТЧ
-  </button>
+  
+
 
 </section>
 <section id="battle-screen"
