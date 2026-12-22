@@ -1825,7 +1825,7 @@ async function loadPlayer() {
     const response = await fetch("/api/me", {
       headers: {
         "x-telegram-init-data": tg.initData
-      }
+      
     });
 
     if (!response.ok) {
