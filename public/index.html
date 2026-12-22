@@ -2371,7 +2371,7 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
 
     const winnerIndex = 35;
     const totalCards = 45;
-    const cardWidth = 153;
+  
 
     track.style.transition = "none";
     track.style.transform = "translateX(0)";
@@ -2397,52 +2397,77 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     }
 
     screen.style.display = "flex";
+const windowElement = document.querySelector(".roulette-window");
 
-    const windowElement = document.querySelector(".roulette-window");
-    const windowWidth = windowElement.clientWidth;
-    const winnerPosition = winnerIndex * cardWidth;
-    const offset = windowWidth / 2 - winnerPosition - 72.5;
+const cards = track.querySelectorAll(".roulette-card");
 
-    const tickSound = new Audio(
-      "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797948169/caseruletkick.mp3"
-    );
+const firstCardRect = cards[0].getBoundingClientRect();
+const secondCardRect = cards[1].getBoundingClientRect();
 
-    tickSound.preload = "auto";
-    tickSound.volume = 0.65;
+const cardStep = secondCardRect.left - firstCardRect.left;
+const cardCenter = firstCardRect.width / 2;
 
-    let lastPassedCard = Math.floor(windowWidth / 2 / cardWidth);
+const pointerX =
+  windowElement.getBoundingClientRect().left +
+  windowElement.clientWidth / 2;
 
-    function playRouletteTicks() {
-      const transform = getComputedStyle(track).transform;
+const winnerCenter =
+  firstCardRect.left +
+  winnerIndex * cardStep +
+  cardCenter;
 
-      let currentX = 0;
+const offset = pointerX - winnerCenter;
 
-      if (transform && transform !== "none") {
-        const match = transform.match(/matrix(3d)?\((.+)\)/);
+const tickSound = new Audio(
+  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797948169/caseruletkick.mp3"
+);
 
-        if (match) {
-          const values = match[2].split(",").map(Number);
-          currentX = match[1] === "3d" ? values[12] : values[4];
-        }
-      }
+tickSound.preload = "auto";
+tickSound.volume = 0.65;
 
-      const passedCard = Math.floor(
-        (windowWidth / 2 - currentX) / cardWidth
-      );
+let lastPassedCard = Math.floor(
+  (pointerX - firstCardRect.left - cardCenter + 0.5) / cardStep
+);
+   function updateRouletteTicks() {
+  const transform = getComputedStyle(track).transform;
 
-      while (passedCard > lastPassedCard) {
-        lastPassedCard++;
+  let currentX = 0;
 
-        const sound = tickSound.cloneNode();
-        sound.volume = tickSound.volume;
+  if (transform && transform !== "none") {
+    const match = transform.match(/matrix(3d)?\((.+)\)/);
 
-        sound.play().catch(error => {
-          console.log("Звук рулетки не воспроизведён:", error);
-        });
-      }
-
-      rouletteTickFrame = requestAnimationFrame(playRouletteTicks);
+    if (match) {
+      const values = match[2].split(",").map(Number);
+      currentX = match[1] === "3d" ? values[12] : values[4];
     }
+  }
+
+  const passedCard = Math.floor(
+    (
+      pointerX -
+      firstCardRect.left -
+      currentX -
+      cardCenter +
+      0.5
+    ) / cardStep
+  );
+
+  while (passedCard > lastPassedCard) {
+    lastPassedCard++;
+
+    const sound = tickSound.cloneNode();
+    sound.volume = tickSound.volume;
+
+    sound.play().catch(error => {
+      console.log("Звук рулетки не воспроизведён:", error);
+    });
+  }
+}
+
+function playRouletteTicks() {
+  updateRouletteTicks();
+  rouletteTickFrame = requestAnimationFrame(playRouletteTicks);
+}
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -2456,7 +2481,9 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     });
 
     track.addEventListener("transitionend", function animationFinished() {
-      track.removeEventListener("transitionend", animationFinished);
+          track.removeEventListener("transitionend", animationFinished);
+
+        updateRouletteTicks();
 
       if (rouletteTickFrame !== null) {
         cancelAnimationFrame(rouletteTickFrame);
