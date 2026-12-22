@@ -1365,6 +1365,20 @@ app.post("/api/matchmaking/join", requireTelegram, async (req, res) => {
       "SELECT pg_advisory_xact_lock(20261220, 1)"
     );
 
+    // Автоматическая отмена зависших матчей
+await client.query(
+  `UPDATE matches
+   SET status = 'cancelled'
+   WHERE status = 'selecting'
+     AND created_at < NOW() - INTERVAL '5 minutes'`
+);
+
+// Очистка устаревших заявок поиска
+await client.query(
+  `DELETE FROM matchmaking_queue
+   WHERE created_at < NOW() - INTERVAL '5 minutes'`
+);
+
     // Проверяем, нет ли уже активного матча
     const activeMatch = await client.query(
       `SELECT id
@@ -1421,13 +1435,13 @@ app.post("/api/matchmaking/join", requireTelegram, async (req, res) => {
       });
     }
 
-    // Если соперника нет — ставим игрока в очередь
-    await client.query(
-      `INSERT INTO matchmaking_queue (telegram_id)
-       VALUES ($1)
-       ON CONFLICT (telegram_id) DO NOTHING`,
-      [telegramId]
-    );
+   await client.query(
+  `INSERT INTO matchmaking_queue (telegram_id, created_at)
+   VALUES ($1, NOW())
+   ON CONFLICT (telegram_id)
+   DO UPDATE SET created_at = NOW()`,
+  [telegramId]
+);
 
     await client.query("COMMIT");
 
@@ -1453,6 +1467,7 @@ app.get("/api/matchmaking/status", requireTelegram, async (req, res) => {
   try {
     const telegramId = BigInt(req.telegramUser.id).toString();
 
+    // Проверяем, есть ли активный матч
     const match = await pool.query(
       `SELECT id
        FROM matches
@@ -1469,10 +1484,12 @@ app.get("/api/matchmaking/status", requireTelegram, async (req, res) => {
       });
     }
 
+    // Обновляем время заявки, пока игрок находится в поиске
     const queue = await pool.query(
-      `SELECT telegram_id
-       FROM matchmaking_queue
-       WHERE telegram_id = $1`,
+      `UPDATE matchmaking_queue
+       SET created_at = NOW()
+       WHERE telegram_id = $1
+       RETURNING telegram_id`,
       [telegramId]
     );
 
@@ -1488,6 +1505,7 @@ app.get("/api/matchmaking/status", requireTelegram, async (req, res) => {
 
   } catch (error) {
     console.error("Matchmaking status error:", error);
+
     return res.status(500).json({
       error: "Ошибка проверки поиска"
     });
