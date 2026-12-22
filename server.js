@@ -1881,8 +1881,9 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
          m.player1_character_id,
          m.player2_character_id,
          m.status,
-         m.winner_id,
          m.battle_result,
+m.animation_started_at,
+c1.name AS player1_character_name,
          c1.name AS player1_character_name,
          c1.power AS player1_power,
          c2.name AS player2_character_name,
@@ -1913,11 +1914,12 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
       transactionStarted = false;
 
       return res.json({
-        success: true,
-        already_finished: true,
-        winner_id: match.winner_id,
-        result: match.battle_result
-      });
+  success: true,
+  already_finished: true,
+  winner_id: match.winner_id,
+  animation_started_at: match.animation_started_at,
+  result: match.battle_result
+});
     }
 
     if (match.status !== "active") {
@@ -2049,11 +2051,13 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
     // Сохраняем результат в базе данных
     await client.query(
       `UPDATE matches
-       SET winner_id = $1,
-           status = 'finished',
-           finished_at = NOW(),
-           battle_result = $2::jsonb
-       WHERE id = $3`,
+ SET winner_id = $1,
+     status = 'finished',
+     finished_at = NOW(),
+     animation_started_at = NOW(),
+     battle_result = $2::jsonb
+ WHERE id = $3
+ RETURNING animation_started_at`,
       [
         winnerId,
         JSON.stringify(battleResult),
