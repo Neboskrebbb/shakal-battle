@@ -2320,6 +2320,22 @@ startRoulette(result.character, "all");
  
  
  let rouletteTickFrame = null; 
+
+  // ЗАРАНЕЕ ПОДГОТОВЛЕННЫЕ ЗВУКИ РУЛЕТКИ
+const rouletteTickSounds = Array.from({ length: 5 }, () => {
+  const audio = new Audio(
+    "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797948169/caseruletkick.mp3"
+  );
+
+  audio.preload = "auto";
+  audio.volume = 0.65;
+
+  return audio;
+});
+
+let rouletteTickSoundIndex = 0;
+
+  
 let rouletteButton = null;
 let exchangeCards = [];
   
@@ -2397,6 +2413,22 @@ async function startRoulette(winner, rouletteRarity = winner.rarity) {
     }
 
     screen.style.display = "flex";
+
+// ЖДЁМ ПРЕДВАРИТЕЛЬНУЮ ЗАГРУЗКУ ЗВУКОВ
+await Promise.all(
+  rouletteTickSounds.map(sound => {
+    if (sound.readyState >= 3) {
+      return Promise.resolve();
+    }
+
+    return new Promise(resolve => {
+      sound.addEventListener("canplaythrough", resolve, { once: true });
+      sound.addEventListener("error", resolve, { once: true });
+      sound.load();
+    });
+  })
+);
+    
 const windowElement = document.querySelector(".roulette-window");
 
 const cards = track.querySelectorAll(".roulette-card");
@@ -2418,22 +2450,9 @@ const winnerCenter =
 
 const offset = pointerX - winnerCenter;
 
-const tickSound = new Audio(
-  "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797948169/caseruletkick.mp3"
-);
 
-tickSound.preload = "auto";
-tickSound.volume = 0.65;
 
-// ЗАРАНЕЕ ЗАГРУЖАЕМ И ДЕКОДИРУЕМ ЗВУК
-try {
-  await tickSound.play().then(() => {
-    tickSound.pause();
-    tickSound.currentTime = 0;
-  });
-} catch (error) {
-  console.log("Предварительная загрузка звука:", error);
-}
+
 
 let lastPassedCard = Math.floor(
   (pointerX - firstCardRect.left - cardCenter + 0.5) / cardStep
@@ -2465,10 +2484,15 @@ let lastPassedCard = Math.floor(
   while (passedCard > lastPassedCard) {
     lastPassedCard++;
 
-    tickSound.pause();
-tickSound.currentTime = 0;
+  const sound = rouletteTickSounds[rouletteTickSoundIndex];
 
-tickSound.play().catch(error => {
+rouletteTickSoundIndex =
+  (rouletteTickSoundIndex + 1) % rouletteTickSounds.length;
+
+sound.pause();
+sound.currentTime = 0;
+
+sound.play().catch(error => {
   console.log("Звук рулетки не воспроизведён:", error);
 });
   }
