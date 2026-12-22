@@ -1764,10 +1764,12 @@ app.post("/api/matches/:matchId/select", requireTelegram, async (req, res) => {
 
     const characterId = cardResult.rows[0].character_id;
 
-    await client.query(
+       await client.query(
       `INSERT INTO match_selections
        (match_id, telegram_id, character_id)
-       VALUES ($1, $2, $3)`,
+       VALUES ($1, $2, $3)
+       ON CONFLICT (match_id, telegram_id)
+       DO UPDATE SET character_id = EXCLUDED.character_id`,
       [matchId, telegramId, characterId]
     );
 
