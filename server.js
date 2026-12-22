@@ -1873,29 +1873,29 @@ app.post("/api/matches/:matchId/fight", requireTelegram, async (req, res) => {
     await client.query("BEGIN");
     transactionStarted = true;
 
-    const matchResult = await client.query(
-      `SELECT
-         m.id,
-         m.player1_id,
-         m.player2_id,
-         m.player1_character_id,
-         m.player2_character_id,
-         m.status,
-         m.battle_result,
-m.animation_started_at,
-c1.name AS player1_character_name,
-         c1.name AS player1_character_name,
-         c1.power AS player1_power,
-         c2.name AS player2_character_name,
-         c2.power AS player2_power
-       FROM matches m
-       JOIN characters c1 ON c1.id = m.player1_character_id
-       JOIN characters c2 ON c2.id = m.player2_character_id
-       WHERE m.id = $1
-         AND (m.player1_id = $2 OR m.player2_id = $2)
-       FOR UPDATE OF m`,
-      [matchId, telegramId]
-    );
+   const matchResult = await client.query(
+  `SELECT
+     m.id,
+     m.player1_id,
+     m.player2_id,
+     m.player1_character_id,
+     m.player2_character_id,
+     m.status,
+     m.winner_id,
+     m.battle_result,
+     m.animation_started_at,
+     c1.name AS player1_character_name,
+     c1.power AS player1_power,
+     c2.name AS player2_character_name,
+     c2.power AS player2_power
+   FROM matches m
+   JOIN characters c1 ON c1.id = m.player1_character_id
+   JOIN characters c2 ON c2.id = m.player2_character_id
+   WHERE m.id = $1
+     AND (m.player1_id = $2 OR m.player2_id = $2)
+   FOR UPDATE OF m`,
+  [matchId, telegramId]
+);
 
     if (matchResult.rows.length === 0) {
       await client.query("ROLLBACK");
@@ -2049,7 +2049,7 @@ c1.name AS player1_character_name,
     };
 
     // Сохраняем результат в базе данных
-    await client.query(
+    const animationUpdate = await client.query(
       `UPDATE matches
  SET winner_id = $1,
      status = 'finished',
@@ -2069,10 +2069,11 @@ c1.name AS player1_character_name,
     transactionStarted = false;
 
     return res.json({
-      success: true,
-      already_finished: false,
-      ...battleResult
-    });
+  success: true,
+  already_finished: false,
+  animation_started_at: animationUpdate.rows[0].animation_started_at,
+  ...battleResult
+});
 
   } catch (error) {
     if (transactionStarted) {
