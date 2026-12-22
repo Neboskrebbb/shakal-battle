@@ -2425,6 +2425,16 @@ const tickSound = new Audio(
 tickSound.preload = "auto";
 tickSound.volume = 0.65;
 
+// ЗАРАНЕЕ ЗАГРУЖАЕМ И ДЕКОДИРУЕМ ЗВУК
+try {
+  await tickSound.play().then(() => {
+    tickSound.pause();
+    tickSound.currentTime = 0;
+  });
+} catch (error) {
+  console.log("Предварительная загрузка звука:", error);
+}
+
 let lastPassedCard = Math.floor(
   (pointerX - firstCardRect.left - cardCenter + 0.5) / cardStep
 );
@@ -2455,12 +2465,12 @@ let lastPassedCard = Math.floor(
   while (passedCard > lastPassedCard) {
     lastPassedCard++;
 
-    const sound = tickSound.cloneNode();
-    sound.volume = tickSound.volume;
+    tickSound.pause();
+tickSound.currentTime = 0;
 
-    sound.play().catch(error => {
-      console.log("Звук рулетки не воспроизведён:", error);
-    });
+tickSound.play().catch(error => {
+  console.log("Звук рулетки не воспроизведён:", error);
+});
   }
 }
 
