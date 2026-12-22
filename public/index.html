@@ -1792,18 +1792,20 @@ function showBattleResult(battle, me, button, status, fightText, resultPanel) {
 }
 
 
+
 // ЗАГРУЗКА ПРОФИЛЯ
 async function loadPlayer() {
   try {
     const response = await fetch("/api/me", {
       headers: {
         "x-telegram-init-data": tg.initData
-      
+      }
     });
 
     if (!response.ok) {
       throw new Error("Ошибка авторизации");
     }
+
 
     const player = await response.json();
 
