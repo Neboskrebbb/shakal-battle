@@ -1681,6 +1681,29 @@ async function playBattleAnimation(battle) {
       setHealth(health2, 0);
     }
 
+
+    // ЗВУК ПОРАЖЕНИЯ
+    const winnerId = battle.winner_id == null
+      ? null
+      : String(battle.winner_id);
+
+   if (
+  battle.result !== "draw" &&
+  winnerId &&
+  winnerId !== me
+) {
+      const defeatSound = new Audio(
+        "https://res.cloudinary.com/ixnxtdpe/video/upload/v1797943734/%D0%BF%D0%BE%D1%80%D0%B0%D0%B6%D0%B5%D0%BD%D0%B8%D0%B5.mp3"
+      );
+
+      defeatSound.volume = 0.8;
+
+      defeatSound.play().catch(error => {
+        console.log("Не удалось воспроизвести звук поражения:", error);
+      });
+    }
+
+    
     await sleep(900);
 
     showBattleResult(
